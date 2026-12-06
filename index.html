@@ -324,18 +324,29 @@ td{font-family:"Space Grotesk",sans-serif}
 <!-- ============ 기록 ============ -->
 <main class="wrap page" id="pBt" hidden>
   <section class="card">
-    <div class="pills" id="btMode" style="margin-bottom:10px"><button data-m="single" class="on">단일 실행</button><button data-m="find">전략 찾기</button><button data-m="goal">80% 찾기</button></div>
+    <div class="pills" id="btMode" style="margin-bottom:10px"><button data-m="single" class="on">단일 실행</button><button data-m="find">전략 찾기</button><button data-m="goal">80% 찾기</button><button data-m="seg">구간 피라미딩</button></div>
     <h2 id="btTitle">백테스트</h2>
     <div class="hint" style="margin:0 0 10px" id="btIntro"></div>
     <div class="setg">
       <div id="btCoinsW" style="grid-column:1/-1" hidden><label for="btCoins">종목 (쉼표로 구분, 3~5개 권장)</label><input id="btCoins" maxlength="60" placeholder="예: BTC, ETH, XRP, SOL" autocomplete="off"></div>
       <div id="btCoinW"><label for="btCoin">종목</label><input id="btCoin" list="coinList" maxlength="20" placeholder="예: XRP, 리플" autocomplete="off"></div>
-      <div><label for="btDays">기간</label><select id="btDays"><option value="30">최근 30일</option><option value="90" selected>최근 3개월</option><option value="180">최근 6개월</option><option value="365">최근 1년</option><option value="custom">날짜 직접 지정</option></select></div>
+      <div id="btDaysW"><label for="btDays">기간</label><select id="btDays"><option value="30">최근 30일</option><option value="90" selected>최근 3개월</option><option value="180">최근 6개월</option><option value="365">최근 1년</option><option value="custom">날짜 직접 지정</option></select></div>
       <div id="btRange" style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px" hidden><div><label for="btFrom">시작일</label><input id="btFrom" type="date"></div><div><label for="btTo">종료일</label><input id="btTo" type="date"></div></div>
       <div id="btLevW"><label for="btLev">배율</label><input id="btLev" type="number" inputmode="numeric" min="1" max="100" step="1"></div>
       <div><label for="btFee">수수료 %</label><input id="btFee" type="number" inputmode="decimal" min="0" step="any"></div>
       <div id="btRuleW" style="grid-column:1/-1"><label for="btRule">진입 규칙</label><select id="btRule"><option value="streak">연속 하락봉 x개 이상</option><option value="break">상승봉 저가 이탈 후 하락봉 x번째부터</option><option value="mtf">15분 이탈 준비 + 5분 하락 N연속 진입</option></select></div>
       <div id="btN5W" style="grid-column:1/-1" hidden><label for="btN5">5분 하락봉 연속 개수 (N개째부터 진입)</label><input id="btN5" type="number" inputmode="numeric" min="1" max="12" step="1"><div class="hint" style="margin-top:4px">15분봉에서 "상승봉 저가 이탈 후 하락봉 x번째"가 마감되면, 다음 15분봉의 첫 5분봉부터 5분 하락봉을 세요. N개 연속이면 그 종가에 진입해요.</div></div>
+      <div id="btSegW" style="grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px" hidden>
+        <div><label for="sgFrom">시작일</label><input id="sgFrom" type="date"></div>
+        <div><label for="sgTo">종료일</label><input id="sgTo" type="date"></div>
+        <div><label for="sgLen">구간 길이 (일)</label><input id="sgLen" type="number" inputmode="numeric" min="1" max="365" step="1"></div>
+        <div><label for="sgGate">거래량 확인</label><select id="sgGate"><option value="each">진입하는 봉마다</option><option value="first">3번째 봉에서만</option></select></div>
+        <div><label for="sgVx">거래량 배수 (이상)</label><input id="sgVx" type="number" inputmode="decimal" min="0.1" step="any"></div>
+        <div><label for="sgVn">평균 낼 직전 봉 수</label><input id="sgVn" type="number" inputmode="numeric" min="2" max="1000" step="1"></div>
+        <div style="grid-column:1/-1"><label>진입 비중 % (하락봉 3·4·5·6번째, 0이면 안 들어가요)</label>
+          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px"><input id="sgP3" type="number" inputmode="decimal" min="0" max="100" step="any" aria-label="3번째 비중"><input id="sgP4" type="number" inputmode="decimal" min="0" max="100" step="any" aria-label="4번째 비중"><input id="sgP5" type="number" inputmode="decimal" min="0" max="100" step="any" aria-label="5번째 비중"><input id="sgP6" type="number" inputmode="decimal" min="0" max="100" step="any" aria-label="6번째 비중"></div></div>
+        <div class="hint" style="grid-column:1/-1;margin:-4px 0 0">15분봉에서 상승봉 저가를 뚫는 하락봉 3번째부터 종가에 진입하고, 하락이 이어지면 4~6번째에도 비중을 늘려 추가 진입해요. 7번째부터는 들어가지 않아요. 구간마다 투자금 시작값에서 새로 시작해요. 배율·수수료·익절·제한 시간은 위 칸 값을 써요.</div>
+      </div>
       <div id="btFiltW" style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;align-items:center">
         <label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="btRsiOn">RSI(14) 이하만</label><input id="btRsi" type="number" inputmode="numeric" min="1" max="99" step="1" aria-label="RSI 기준값">
         <label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="btVolOn">거래량 배수 이상만</label><input id="btVol" type="number" inputmode="decimal" min="0.1" step="0.1" aria-label="거래량 배수 (20봉 평균 대비)">
@@ -343,12 +354,22 @@ td{font-family:"Space Grotesk",sans-serif}
       <div id="btSingleOnly" style="grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end">
                 <div><label for="btK">익절 목표 (가격이 몇 % 오르면)</label><input id="btK" type="number" inputmode="decimal" min="0.1" max="1000" step="any"></div>
         <div><label for="btHold">제한 시간 (시간)</label><input id="btHold" type="number" inputmode="numeric" min="1" max="720" step="1"></div>
+        <div id="btCoolW"><label for="btCool">청산 후 쉬기 (분, 0=안 쉼)</label><input id="btCool" type="number" inputmode="numeric" min="0" max="10080" step="5"></div>
         <div class="hint" id="btKHint" style="grid-column:1/-1;margin:-4px 0 0"></div>
       </div>
     </div>
     <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" id="btRun" style="flex:1">시세 불러와 실행</button><button class="btn" id="btCsvB">CSV</button></div>
     <input type="file" id="btCsv" accept=".csv,text/csv,text/plain" hidden>
     <div class="hint" id="btInfo"></div><div class="err" id="btErr"></div>
+  </section>
+
+  <section class="card" id="btSegOut" hidden>
+    <div class="s" style="font-size:13px;color:var(--sub)" id="sgHead"></div>
+    <div class="guide" id="sgSum" style="margin-top:10px;border-radius:0 12px 12px 0"></div>
+    <h3 style="margin:16px 0 6px;font-size:15px">구간별 결과 <span class="s" style="font-weight:400;font-size:12px;color:var(--sub)">· 행을 누르면 그 구간의 거래가 나와요</span></h3>
+    <div class="tbl"><table><thead><tr><th>#</th><th>기간</th><th>매매</th><th>익절</th><th>청산</th><th>시간종료</th><th>결과(배)</th><th>낙폭</th></tr></thead><tbody id="sgTbl"></tbody></table></div>
+    <h3 style="margin:16px 0 6px;font-size:15px" id="sgTrT" hidden></h3>
+    <div class="tbl" id="sgTrW" hidden><table><thead><tr><th>진입</th><th>매도</th><th>결과</th><th>손익</th></tr></thead><tbody id="sgTr"></tbody></table></div>
   </section>
 
   <section class="card" id="btOut" hidden>
@@ -1144,36 +1165,38 @@ $('#sDel').onclick=async()=>{
 const BT={candles:null,key:'',src:'',x:3,res:null,cfg:null,mode:'single',tf:0,pan:1,sel:null,selGo:false,tfilter:'all',tlimit:100,hasVol:false,fnd:null,multi:{},goal:null};
 function btCfg(){
   const b=S.inputs.bt||{},st=S.settings;
-  const c=Object.assign({coin:S.inputs.coin||'XRP',days:90,from:'',to:'',lev:+S.inputs.lev||10,fee:+S.inputs.fee||0.05,hold:24,x:3,n5:3,coins:'BTC, ETH, XRP, SOL',rule:'streak',rsiOn:false,rsi:30,volOn:false,vol:2,vp:true,rp:true},b);
+  const c=Object.assign({coin:S.inputs.coin||'XRP',days:90,from:'',to:'',lev:+S.inputs.lev||10,fee:+S.inputs.fee||0.05,hold:24,cool:0,x:3,n5:3,coins:'BTC, ETH, XRP, SOL',rule:'streak',rsiOn:false,rsi:30,volOn:false,vol:2,vp:true,rp:true},b);
   if(!(c.tpPct>0)){const k=b.k>0?b.k:(((st.tpLo+st.tpHi)/2)||0.6);c.tpPct=+(k*100/c.lev).toFixed(2)}
-  c.side='long';c.x=Math.max(3,+c.x||3);c.k=c.tpPct*c.lev/100;return c;
+  c.seg=Object.assign({from:'2024-01-01',to:'2026-11-30',len:30,vx:3,vn:70,p:[1,2,3,4],gate:'each'},b.seg||{});c.side='long';c.x=Math.max(3,+c.x||3);c.k=c.tpPct*c.lev/100;return c;
 }
 function btFill(){const c=BT.cfg=btCfg();
   $('#btCoin').value=c.coin;$('#btCoins').value=c.coins;$('#btDays').value=c.days;$('#btFrom').value=c.from||'';$('#btTo').value=c.to||'';$('#btRange').hidden=c.days!=='custom';
-  $('#btLev').value=c.lev;$('#btFee').value=c.fee;$('#btK').value=c.tpPct;$('#btHold').value=c.hold;$('#btRule').value=c.rule;$('#btN5').value=c.n5;
-  $('#btRsiOn').checked=!!c.rsiOn;$('#btRsi').value=c.rsi;$('#btVolOn').checked=!!c.volOn;$('#btVol').value=c.vol;BT.x=c.x;
+  $('#btLev').value=c.lev;$('#btFee').value=c.fee;$('#btK').value=c.tpPct;$('#btHold').value=c.hold;$('#btCool').value=c.cool||0;$('#btRule').value=c.rule;$('#btN5').value=c.n5;
+  $('#btRsiOn').checked=!!c.rsiOn;$('#btRsi').value=c.rsi;$('#btVolOn').checked=!!c.volOn;$('#btVol').value=c.vol;BT.x=c.x;btSegFill(c);
   btKHint(c);btMode(BT.mode)}
 function btRead(){
   const c=BT.cfg||btCfg();
-  c.coin=$('#btCoin').value;c.coins=$('#btCoins').value;c.days=$('#btDays').value==='custom'?'custom':(+$('#btDays').value||90);c.from=$('#btFrom').value;c.to=$('#btTo').value;$('#btRange').hidden=c.days!=='custom';
+  c.coin=$('#btCoin').value;c.coins=$('#btCoins').value;c.days=$('#btDays').value==='custom'?'custom':(+$('#btDays').value||90);c.from=$('#btFrom').value;c.to=$('#btTo').value;$('#btRange').hidden=c.days!=='custom'||BT.mode==='seg';
   c.lev=clamp(Math.round(+$('#btLev').value||1),1,100);c.fee=Math.max(0,+$('#btFee').value||0);
-  c.tpPct=clamp(+$('#btK').value||6,0.1,1000);if(+$('#btK').value>1000)$('#btK').value=1000;c.k=c.tpPct*c.lev/100;c.hold=clamp(Math.round(+$('#btHold').value||24),1,720);c.x=Math.max(3,BT.x);
+  c.tpPct=clamp(+$('#btK').value||6,0.1,1000);if(+$('#btK').value>1000)$('#btK').value=1000;c.k=c.tpPct*c.lev/100;c.hold=clamp(Math.round(+$('#btHold').value||24),1,720);c.cool=clamp(Math.round(+$('#btCool').value||0),0,10080);c.x=Math.max(3,BT.x);
   c.rule=$('#btRule').value;c.n5=clamp(Math.round(+$('#btN5').value||3),1,12);c.rsiOn=$('#btRsiOn').checked;c.rsi=clamp(+$('#btRsi').value||30,1,99);c.volOn=$('#btVolOn').checked;c.vol=Math.max(0.1,+$('#btVol').value||2);
-  c.side='long';btKHint(c);
+  c.side='long';btSegRead(c);btKHint(c);
   BT.cfg=c;S.inputs.bt=Object.assign({},c);writeSoon();return c;
 }
 function btKHint(c){$('#btKHint').textContent=`배율 ${c.lev}×이면 가격이 ${(100/c.lev).toFixed(1)}% 내려가면 청산이에요. 익절은 +${c.tpPct}%에서 해요 (청산 거리의 ${c.k.toFixed(2)}배).`+(c.tpPct>100?' 100%를 넘으면 사실상 닿지 않아서 익절 없이 시간종료·청산만 나와요.':'')}
-function btRuleUI(){$('#btN5W').hidden=!($('#btRule').value==='mtf')||BT.mode==='goal'}
+function btRuleUI(){$('#btN5W').hidden=!($('#btRule').value==='mtf')||BT.mode==='goal'||BT.mode==='seg'}
 function btMode(m){BT.mode=m;
   for(const b of document.querySelectorAll('#btMode button'))b.classList.toggle('on',b.dataset.m===m);
-  const g=m==='goal';
-  $('#btSingleOnly').hidden=m!=='single';
-  for(const id of ['btLevW','btRuleW','btFiltW','btCoinW'])$('#'+id).hidden=g;
+  const g=m==='goal',isSeg=m==='seg';
+  $('#btSingleOnly').hidden=m!=='single'&&!isSeg;
+  for(const id of ['btLevW','btCoinW'])$('#'+id).hidden=g;
+  for(const id of ['btRuleW','btFiltW'])$('#'+id).hidden=g||isSeg;
+  $('#btSegW').hidden=!isSeg;$('#btDaysW').hidden=isSeg;$('#btCoolW').hidden=isSeg;$('#btRange').hidden=isSeg||$('#btDays').value!=='custom';
   $('#btCoinsW').hidden=!g;btRuleUI();
-  $('#btTitle').textContent={single:'백테스트',find:'이득 조건 찾기',goal:'승률 80% 방법 찾기'}[m];
-  $('#btIntro').textContent={single:'하락 신호가 나올 때마다 종가에 진입했다면 어떻게 됐는지 과거 15분봉으로 확인해요. 포지션은 겹쳐서 잡고, 진입금은 그때 투자금의 1%예요.',find:'고른 기간에서 x(3~8), 익절 목표, 제한 시간을 모두 바꿔 돌려 보고 롱으로 이익이 컸던 조건을 찾아요. 배율·수수료·규칙·필터는 아래 값을 써요.',goal:'여러 종목에서 같은 조건으로 익절 비율 80% 이상이면서 이익이고, 뒤 구간 검증도 통과하는 방법이 있는지 찾아요. 기간은 1년을 권장해요.'}[m];
+  $('#btTitle').textContent={single:'백테스트',find:'이득 조건 찾기',goal:'승률 80% 방법 찾기',seg:'구간별 백테 (피라미딩)'}[m];
+  $('#btIntro').textContent={single:'하락 신호가 나올 때마다 종가에 진입했다면 어떻게 됐는지 과거 15분봉으로 확인해요. 포지션은 겹쳐서 잡고, 진입금은 그때 투자금의 1%예요.',find:'고른 기간에서 x(3~8), 익절 목표, 제한 시간을 모두 바꿔 돌려 보고 롱으로 이익이 컸던 조건을 찾아요. 배율·수수료·규칙·필터는 아래 값을 써요.',goal:'여러 종목에서 같은 조건으로 익절 비율 80% 이상이면서 이익이고, 뒤 구간 검증도 통과하는 방법이 있는지 찾아요. 기간은 1년을 권장해요.',seg:'긴 기간을 30일 같은 구간으로 끊어서, 구간마다 결과가 어땠는지 봐요. 하락봉이 이어질수록 비중을 늘려 진입하고 거래량 조건을 함께 써요. 15분봉만 받아서 빨라요.'}[m];
   $('#btRun').textContent=btLab();
-  $('#btFindOut').hidden=m!=='find'||!BT.fnd;$('#btGoalOut').hidden=!g||!BT.goal;
+  $('#btFindOut').hidden=m!=='find'||!BT.fnd;$('#btGoalOut').hidden=!g||!BT.goal;$('#btSegOut').hidden=!isSeg||!BT.segRes;
   if(m==='single'&&BT.candles)btRender();else $('#btOut').hidden=true;
 }
 /* ---- indicators ---- */
@@ -1225,11 +1248,11 @@ function btSim(cd,c,x){
 function btSimMtf(m5,cd,c,x){
   const n5=m5.length,N=cd.length,L=c.lev,f=c.fee/100,k=c.k,H=Math.round(c.hold*12),start=Number(S.settings.start)||10000,need=Math.max(1,Math.round(+c.n5||3));
   const m15of=new Int32Array(n5).fill(-1);for(let i=0;i<N;i++)for(let b=cd[i].s;b<=cd[i].e;b++)m15of[b]=i;
-  const pend=[];let eq=start,open=0,maxOpen=0,ref=null,cnt=0,ready=false;
+  const pend=[],CB=Math.round((+c.cool||0)/5);let pause=-1,eq=start,open=0,maxOpen=0,ref=null,cnt=0,ready=false;
   const v=[start],bars=[null],kinds=[],ent=[];let peak=start,mdd=0,tp=0,liq=0,to=0,wins=0,sw=0,sl=0,nw=0,nl=0,unres=0;
   const real=b=>{if(!pend.length)return;const due=[];for(let q=pend.length-1;q>=0;q--)if(pend[q].j5<=b){due.push(pend[q]);pend.splice(q,1)}
     if(!due.length)return;due.sort((p,q)=>p.j5-q.j5||p.id-q.id);
-    for(const t of due){const pnl=t.M*t.r;eq=Math.max(0,eq+pnl);open--;t.pnl=pnl;t.eq=eq;v.push(eq);bars.push(pnl);kinds.push(t.kind);
+    for(const t of due){const pnl=t.M*t.r;eq=Math.max(0,eq+pnl);open--;t.pnl=pnl;t.eq=eq;v.push(eq);bars.push(pnl);kinds.push(t.kind);if(t.kind==='liq'&&CB>0)pause=Math.max(pause,t.j5+CB);
       if(t.kind==='tp')tp++;else if(t.kind==='liq')liq++;else to++;
       if(t.r>0){wins++;sw+=t.r;nw++}else{sl+=-t.r;nl++}
       if(eq>peak)peak=eq;else if(peak>0)mdd=Math.max(mdd,(peak-eq)/peak)}};
@@ -1237,7 +1260,7 @@ function btSimMtf(m5,cd,c,x){
     for(let b=q.s;b<=q.e;b++){
       real(b);if(!ready)continue;
       const z=m5[b];if(z.c<z.o)st++;else st=0;
-      if(st<need||open>=100)continue;
+      if(st<need||open>=100||b<pause)continue;
       const e=z.c,liqP=e*(1-1/L),tpP=e*(1+k/L);let j=b+1,kind=null,p=0;
       for(;j<n5&&j<=b+H;j++){const w=m5[j];if(w.l<=liqP){kind='liq';p=liqP;break}if(w.h>=tpP){kind='tp';p=tpP;break}}
       if(!kind){if(b+H<=n5-1){j=b+H;kind='to';p=m5[j].c}else{unres++;continue}}
@@ -1352,6 +1375,93 @@ function btUse(d,src,key){
   $('#btInfo').textContent=`시세 출처: ${src}`+(BT.m5?' · 5분봉을 받아 15분봉을 만들었어요':' · 5분봉 없음 (15분 이탈+5분 진입 규칙은 쓸 수 없어요)')+(BT.hasVol?'':' · 거래량 열이 없어 거래량 표시와 필터는 쓸 수 없어요')+(Math.abs(med-9e5)>1000?` · 봉 간격이 15분이 아니에요 (${Math.round(med/60000)}분). 15분봉 파일인지 확인하세요.`:'');
   if(BT.mode==='single')btRender();else if(BT.mode==='find')btFind();
 }
+/* ---- segment backtest: 하락봉 3~6번째 피라미딩 + 거래량 조건 ---- */
+function btSegFill(c){const g=c.seg;$('#sgFrom').value=g.from;$('#sgTo').value=g.to;$('#sgLen').value=g.len;$('#sgGate').value=g.gate;$('#sgVx').value=g.vx;$('#sgVn').value=g.vn;[3,4,5,6].forEach((x,i)=>{$('#sgP'+x).value=g.p[i]})}
+function btSegRead(c){const g=c.seg;g.from=$('#sgFrom').value||g.from;g.to=$('#sgTo').value||g.to;g.len=clamp(Math.round(+$('#sgLen').value||30),1,365);g.gate=$('#sgGate').value==='first'?'first':'each';g.vx=Math.max(0.1,+$('#sgVx').value||3);g.vn=clamp(Math.round(+$('#sgVn').value||70),2,1000);g.p=[3,4,5,6].map(x=>clamp(+$('#sgP'+x).value||0,0,100))}
+async function btFetch15(sym,from,to,say){
+  const STEP=9e5,now=Date.now(),getJ=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
+  const bin=j=>Array.isArray(j)?j.map(r=>({t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5]})):[];
+  const srcs=[
+    {n:'바이낸스 선물',lim:1500,u:(s,l)=>`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=15m&limit=${l}&startTime=${s}`},
+    {n:'바이낸스 현물',lim:1000,u:(s,l)=>`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=15m&limit=${l}&startTime=${s}`}];
+  for(const s of srcs){try{
+    const np=Math.ceil((to-from)/STEP/s.lim),starts=[];for(let p=0;p<np;p++)starts.push(from+p*s.lim*STEP);
+    const all=[];let done=0;
+    for(let i=0;i<starts.length;i+=6){const batch=starts.slice(i,i+6);
+      const rs=await Promise.all(batch.map(async st=>bin(await getJ(s.u(st,s.lim)))));
+      for(const r of rs)for(const q of r)all.push(q);done+=batch.length;say(done,starts.length)}
+    all.sort((a,b)=>a.t-b.t);const out=[];let lt=-1;
+    for(const q of all){if(q.t!==lt&&q.t>=from&&q.t<to&&q.t+STEP<=now){out.push(q);lt=q.t}}
+    if(out.length>100)return{data:out,src:s.n}}catch(e){}}
+  throw new Error('fail');
+}
+function btSimPyr(cd,cs,i0,i1,c){
+  const g=c.seg,L=c.lev,f=c.fee/100,H=Math.max(1,Math.round(c.hold*4)),vn=g.vn,vx=g.vx,start=Number(S.settings.start)||10000,N=cd.length,tpP0=c.tpPct/100;
+  const pend=[],ent=[];let eq=start,peak=start,mdd=0,tp=0,liq=0,to=0,nT=0,ref=null,cnt=0,gated=false,maxOpen=0;
+  const real=b=>{if(!pend.length)return;const due=[];for(let q=pend.length-1;q>=0;q--)if(pend[q].j<=b){due.push(pend[q]);pend.splice(q,1)}
+    if(!due.length)return;due.sort((p,q)=>p.j-q.j||p.id-q.id);
+    for(const t of due){const pnl=t.M*t.r;eq=Math.max(0,eq+pnl);t.pnl=pnl;t.eq=eq;nT++;if(t.kind==='tp')tp++;else if(t.kind==='liq')liq++;else to++;
+      if(eq>peak)peak=eq;else if(peak>0)mdd=Math.max(mdd,(peak-eq)/peak)}};
+  for(let b=Math.max(0,i0-300);b<i1;b++){
+    real(b);const q=cd[b];
+    if(q.c>q.o){ref=q.l;cnt=0;gated=false}
+    else if(q.c<q.o){if(cnt>0)cnt++;else if(ref!=null&&q.c<ref){cnt=1;gated=false}}
+    else cnt=0;
+    if(b<i0||cnt<3||cnt>6)continue;
+    const okv=b>=vn&&q.v*vn>=vx*(cs[b]-cs[b-vn]);
+    if(cnt===3)gated=okv;
+    if(g.gate==='each'?!okv:!gated)continue;
+    const pr=g.p[cnt-3]/100;if(!(pr>0))continue;
+    const e=q.c,liqP=e*(1-1/L),tpP=e*(1+tpP0);let j=b+1,kind=null,p=0;
+    for(;j<N&&j<=b+H;j++){const z=cd[j];if(z.l<=liqP){kind='liq';p=liqP;break}if(z.h>=tpP){kind='tp';p=tpP;break}}
+    if(!kind){if(b+H<=N-1){j=b+H;kind='to';p=cd[j].c}else continue}
+    const r=kind==='liq'?-(1+L*f):L*(p-e)/e-L*f*(1+p/e);
+    const M=eq*pr;if(M<=0)continue;
+    const t={id:ent.length,i:b,j,p:e,xp:p,kind,r,M,sz:g.p[cnt-3],pnl:0,eq:0};ent.push(t);pend.push(t);if(pend.length>maxOpen)maxOpen=pend.length;
+  }
+  real(N+10);
+  return{n:nT,tp,liq,to,mult:eq/start,final:eq,start,mdd,maxOpen,ent};
+}
+async function btSeg(){
+  const c=btRead(),g=c.seg,k=coinKey(c.coin),b=$('#btRun');$('#btErr').textContent='';
+  if(!k){$('#btErr').textContent='종목을 입력해 주세요.';return}
+  const ld=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d).getTime()};
+  const from=ld(g.from),to0=ld(g.to)+864e5,to=Math.min(to0,Date.now());
+  if(!isFinite(from)||!isFinite(to0)||to0<=from||to<=from){$('#btErr').textContent='시작일과 종료일을 올바르게 골라 주세요.';return}
+  if(to0-from>1500*864e5){$('#btErr').textContent='기간은 최대 4년까지예요.';return}
+  const sym=(COINS[k]?k:k.replace(/[^A-Z0-9]/g,''))+'USDT',key=sym+'|'+from+'~'+to;let D=BT.seg15;
+  if(!D||D.key!==key){
+    b.disabled=true;
+    try{const r=await btFetch15(sym,from-300*9e5,to,(a,n)=>{b.textContent=`불러오는 중… ${Math.min(100,Math.round(a/n*100))}%`});
+      const cs=[0];for(const q of r.data)cs.push(cs[cs.length-1]+q.v);
+      D=BT.seg15={key,cd:r.data,cs,src:r.src}}
+    catch(e){$('#btErr').textContent='시세를 불러오지 못했어요. 종목 이름(예: XRP)을 확인해 주세요.';b.disabled=false;b.textContent=btLab();return}
+    b.disabled=false;b.textContent=btLab();
+  }
+  b.disabled=true;b.textContent='계산 중…';await new Promise(r=>setTimeout(r,20));
+  const cd=D.cd,idx=ts=>{let lo=0,hi=cd.length;while(lo<hi){const m=(lo+hi)>>1;if(cd[m].t<ts)lo=m+1;else hi=m}return lo};
+  const len=g.len*864e5,rows=[];
+  for(let a=from;a<to;a+=len){let bnd=a+len,part=false;if(bnd>to){bnd=to;part=true}
+    const r=btSimPyr(cd,D.cs,idx(a),idx(bnd),c);r.a=a;r.b=bnd;r.part=part;rows.push(r)}
+  b.disabled=false;b.textContent=btLab();
+  BT.segRes={rows,c:JSON.parse(JSON.stringify(c)),D,sel:-1};btSegRender();
+}
+function btSegRender(){
+  const R=BT.segRes;if(!R)return;const {rows,c,D}=R,g=c.seg;
+  $('#btSegOut').hidden=BT.mode!=='seg';
+  const dd=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return `${String(d.getFullYear()).slice(2)}-${z(d.getMonth()+1)}-${z(d.getDate())}`};
+  $('#sgHead').textContent=`${coinKey(c.coin)||c.coin} · 롱 ${c.lev}× · 익절 +${c.tpPct}% · 제한 ${c.hold}시간 · 수수료 ${c.fee}% · 상승봉 저가 이탈 후 하락봉 3번째부터 (${g.p.map((p,i)=>`${i+3}번째 ${p}%`).join(' · ')}) · 거래량 ≥ 직전 ${g.vn}봉 평균×${g.vx} (${g.gate==='each'?'진입 봉마다':'3번째 봉에서만'}) · ${g.len}일 구간 · 시세 ${D.src}`;
+  const full=rows.filter(r=>!r.part),F=full.length;
+  if(!F){$('#sgSum').innerHTML='<b>구간이 하나도 채워지지 않았어요.</b> 기간을 늘리거나 구간 길이를 줄여 보세요.'}
+  else{const ms=full.map(r=>r.mult),win=ms.filter(m=>m>=1).length,sorted=ms.slice().sort((a,b)=>a-b),chain=ms.reduce((a,b)=>a*b,1),avg=ms.reduce((a,b)=>a+b,0)/F,tn=full.reduce((a,r)=>a+r.n,0),tt=full.reduce((a,r)=>a+r.tp,0),tl=full.reduce((a,r)=>a+r.liq,0);
+    $('#sgSum').innerHTML=`<b>꽉 찬 ${g.len}일 구간 ${F}개 중 이익 ${win}개 · 손해 ${F-win}개</b><br>평균 ${avg.toFixed(3)}배 · 중앙값 ${sorted[F>>1].toFixed(3)}배 · 최고 ${sorted[F-1].toFixed(3)}배 · 최저 ${sorted[0].toFixed(3)}배<br>구간 결과를 순서대로 이어 곱하면 <b class="${chain>=1?'pos':'neg'}">${chain.toFixed(3)}배</b> · 매매 ${tn.toLocaleString()}건 (익절 ${tt} · 청산 ${tl})`+(rows.length>F?`<br><span style="color:var(--sub)">* 표시는 ${g.len}일이 안 되는 마지막 구간이라 요약에서 뺐어요.</span>`:'')}
+  $('#sgTbl').innerHTML=rows.map((r,i)=>`<tr data-k="${i}" style="cursor:pointer${R.sel===i?';background:var(--mist);font-weight:700':''}"><td>${i+1}</td><td>${dd(r.a)}~${dd(r.b-1)}${r.part?'*':''}</td><td>${r.n}</td><td>${r.tp}</td><td>${r.liq}</td><td>${r.to}</td><td class="${r.mult>=1?'pos':'neg'}">${r.mult.toFixed(3)}</td><td>${(r.mdd*100).toFixed(1)}%</td></tr>`).join('');
+  const s=R.sel>=0?rows[R.sel]:null,cd=D.cd;
+  $('#sgTrT').hidden=!s;$('#sgTrW').hidden=!s;
+  if(s){$('#sgTrT').textContent=`${R.sel+1}번 구간 거래 내역 (${s.ent.length}건)`;
+    $('#sgTr').innerHTML=s.ent.slice().reverse().slice(0,300).map(t=>{const ti=cd[t.i].t+9e5,tj=t.kind==='to'?cd[t.j].t+9e5:cd[t.j].t,[lb,cl]=KLB[t.kind];
+      return `<tr><td>${btDT(ti)}<br><b>${fp(t.p)}</b><br><span style="color:var(--sub);font-weight:400">비중 ${t.sz}%</span></td><td>${btDT(tj)}<br><b>${fp(t.xp)}</b></td><td class="${cl}"><b>${lb}</b></td><td style="text-align:right" class="${t.pnl>0?'pos':t.pnl<0?'neg':''}"><b>${sg(t.pnl)}</b><br><span style="font-weight:400">${pc(t.r)}</span></td></tr>`}).join('')||'<tr><td colspan="4" style="text-align:center;color:var(--sub);padding:16px">이 구간에는 거래가 없어요.</td></tr>'}
+}
 /* ---- strategy finder ---- */
 async function btFind(){
   const c=btRead(),cd=BT.candles;if(!cd||cd.length<200){$('#btErr').textContent='찾기에는 봉이 200개 이상 필요해요. 기간을 늘려 주세요.';return}
@@ -1456,7 +1566,7 @@ function btPxDraw(){
 new ResizeObserver(()=>btPxDraw()).observe(pxEl);
 /* ---- 80% finder ---- */
 const GL=[3,5,10,20],GK=[.1,.2,.3,.5,.7],GH=[24,96,192],GR=[0,25,30,35,40],GV=[0,1.5,2.5],GX=[3,4,5,6,7,8],HM=192;
-const btLab=()=>({single:'시세 불러와 실행',find:'이득 조건 찾기',goal:'80% 방법 찾기'}[BT.mode]);
+const btLab=()=>({single:'시세 불러와 실행',find:'이득 조건 찾기',goal:'80% 방법 찾기',seg:'구간별 백테 실행'}[BT.mode]);
 const firstGE=(a,o,lim,th)=>{let lo=0,hi=lim;while(lo<hi){const m=(lo+hi)>>1;if(a[o+m]>=th)hi=m;else lo=m+1}return lo};
 const firstLE=(a,o,lim,th)=>{let lo=0,hi=lim;while(lo<hi){const m=(lo+hi)>>1;if(a[o+m]<=th)hi=m;else lo=m+1}return lo};
 function segSim(list,cand,oj,orr,okd,start,lo,hi,lim){
@@ -1569,8 +1679,9 @@ $('#btTf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   if(b.dataset.t){const c=BT.cfg||btCfg();c[b.dataset.t]=!c[b.dataset.t];BT.cfg=c;S.inputs.bt=Object.assign({},c);writeSoon()}else BT.tf=+b.dataset.m;
   btPxDraw()});
 $('#btPan').addEventListener('input',e=>{BT.pan=+e.target.value/1000;btPxDraw()});
+$('#sgTbl').addEventListener('click',e=>{const tr=e.target.closest('tr[data-k]');if(!tr||!BT.segRes)return;BT.segRes.sel=+tr.dataset.k;btSegRender()});
 $('#btMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)btMode(b.dataset.m)});
-for(const id of ['btN5','btLev','btFee','btK','btHold','btRule','btRsiOn','btRsi','btVolOn','btVol'])$('#'+id).addEventListener('change',()=>{btRead();if(BT.candles&&BT.mode==='single')btRender()});
+for(const id of ['sgFrom','sgTo','sgLen','sgGate','sgVx','sgVn','sgP3','sgP4','sgP5','sgP6','btN5','btLev','btFee','btK','btHold','btCool','btRule','btRsiOn','btRsi','btVolOn','btVol'])$('#'+id).addEventListener('change',()=>{btRead();if(BT.candles&&BT.mode==='single')btRender()});
 $('#btRule').addEventListener('change',btRuleUI);
 $('#btDays').addEventListener('change',btRead);
 for(const id of ['btFrom','btTo'])$('#'+id).addEventListener('change',btRead);
@@ -1584,6 +1695,7 @@ $('#btTop').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]')
   BT.tfilter='all';btMode('single');window.scrollTo(0,0)});
 $('#btRun').onclick=async()=>{
   if(BT.mode==='goal'){btGoal();return}
+  if(BT.mode==='seg'){btSeg();return}
   const c=btRead(),k=coinKey(c.coin);$('#btErr').textContent='';
   if(!k){$('#btErr').textContent='종목을 입력해 주세요.';return}
   const sym=(COINS[k]?k:k.replace(/[^A-Z0-9]/g,''))+'USDT';let to=Date.now(),from;
