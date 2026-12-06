@@ -42,6 +42,7 @@ h2{font-size:18px;margin:0 0 10px}
 .th{display:flex;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px}
 .th button{border:0;background:transparent;color:var(--sub);min-height:34px;padding:0 12px;border-radius:99px;font:600 13px Pretendard,sans-serif;cursor:pointer}
 .th button.on{background:var(--gd);color:var(--onG)}
+.mult{display:block;font-size:13px;font-weight:600;margin-top:2px;font-family:"Space Grotesk",sans-serif}
 .cap{display:flex;justify-content:space-between;gap:12px;background:var(--mist);border-radius:16px;padding:10px 16px;margin-top:10px}
 .cap small{display:block;font-size:12px;color:var(--sub)}.cap b{font:700 clamp(20px,5vw,26px)/1.2 "Space Grotesk",sans-serif;white-space:nowrap}
 .cap div:last-child{text-align:right}
@@ -117,6 +118,7 @@ details.dt>.in{padding:0 16px 16px}
 .it{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .it .t{font-size:12px;color:var(--sub)}.it .d{font-size:14px}.it .m{font-size:13px;color:var(--sub);overflow-wrap:anywhere}
 .it .v{font:600 17px "Space Grotesk",sans-serif;text-align:right;white-space:nowrap}
+.lead{display:flex;align-items:center;gap:6px}.coin{width:28px;height:28px;flex:none;display:block}
 .badge{font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;white-space:nowrap}
 .b-long{background:var(--mist);color:var(--gd)}.b-short{background:var(--rm);color:var(--r)}.b-dep{background:var(--bm);color:var(--blue)}.b-wd{background:var(--amm);color:var(--amber)}
 .del{border:0;background:transparent;color:var(--sub);min-height:40px;padding:0 8px;cursor:pointer;font-size:13px;white-space:nowrap}
@@ -198,7 +200,7 @@ td{font-family:"Space Grotesk",sans-serif}
     <div><h1>세시봉 계산기</h1><div class="sync" id="sync"><span class="dot8"></span><span id="syncT">불러오는 중…</span></div></div>
     <div class="th" id="themeSeg" role="group" aria-label="화면 색상"><button data-th="light">화이트</button><button data-th="dark">다크</button></div>
   </div>
-  <div class="cap"><div><small>현재 투자금</small><b id="capV">–</b></div><div><small>이번 진입금 (1%)</small><b id="marV">–</b></div></div>
+  <div class="cap"><div><small>현재 투자금</small><b id="capV">–</b><span class="mult" id="capX"></span></div><div><small>이번 진입금 (1%)</small><b id="marV">–</b></div></div>
 </header>
 <nav class="nav" id="nav" aria-label="메뉴"></nav>
 
@@ -250,7 +252,7 @@ td{font-family:"Space Grotesk",sans-serif}
           </div>
         </div>
       </details>
-      <div class="save"><input id="memo" maxlength="120" placeholder="메모 (선택)" aria-label="메모"><button class="btn pri" id="saveT">거래 저장</button></div>
+      <div class="save"><input id="coin" list="coinList" maxlength="20" placeholder="종목 (예: XRP, 리플)" aria-label="종목" autocomplete="off" style="grid-column:1/-1"><datalist id="coinList"><option value="BTC 비트코인"><option value="ETH 이더리움"><option value="XRP 리플"><option value="SOL 솔라나"><option value="DOGE 도지코인"><option value="ADA 에이다"><option value="BNB 바이낸스코인"><option value="TRX 트론"></datalist><input id="memo" maxlength="120" placeholder="메모 (선택)" aria-label="메모"><button class="btn pri" id="saveT">거래 저장</button></div>
       <div class="err" id="saveErr"></div>
     </div>
   </div>
@@ -320,6 +322,41 @@ td{font-family:"Space Grotesk",sans-serif}
 </main>
 
 <!-- ============ 기록 ============ -->
+<main class="wrap page" id="pBt" hidden>
+  <section class="card">
+    <h2>백테스트 · 연속 하락봉 전략</h2>
+    <div class="hint" style="margin:0 0 10px">15분봉에서 하락봉이 x개 이상 연속될 때마다 종가에 진입했다면 어떻게 됐는지 과거 시세로 확인해요. 연속 4개, 5개째에도 계속 진입하고, 포지션은 겹쳐서 잡아요. 진입금은 그때 투자금의 1%예요.</div>
+    <div class="setg">
+      <div><label for="btCoin">종목</label><input id="btCoin" list="coinList" maxlength="20" placeholder="예: XRP, 리플" autocomplete="off"></div>
+      <div><label for="btDays">기간</label><select id="btDays"><option value="30">최근 30일</option><option value="90" selected>최근 3개월</option><option value="180">최근 6개월</option><option value="365">최근 1년</option><option value="custom">날짜 직접 지정</option></select></div>
+      <div id="btRange" style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px" hidden><div><label for="btFrom">시작일</label><input id="btFrom" type="date"></div><div><label for="btTo">종료일</label><input id="btTo" type="date"></div></div>
+      <div style="grid-column:1/-1"><label>방향 (하락봉이 이어진 뒤)</label><div class="seg" id="btSide"><button data-v="long" class="on">롱</button><button data-v="short">숏</button></div></div>
+      <div><label for="btLev">배율</label><input id="btLev" type="number" inputmode="numeric" min="1" max="100" step="1"></div>
+      <div><label for="btFee">수수료 %</label><input id="btFee" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div><label for="btK">익절 지점 (× 청산%)</label><input id="btK" type="number" inputmode="decimal" min="0.05" max="1" step="0.05"></div>
+      <div><label for="btHold">제한 시간 (시간)</label><input id="btHold" type="number" inputmode="numeric" min="1" max="720" step="1"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" id="btRun" style="flex:1">시세 불러와 실행</button><button class="btn" id="btCsvB">CSV</button></div>
+    <input type="file" id="btCsv" accept=".csv,text/csv,text/plain" hidden>
+    <div class="hint" id="btInfo"></div><div class="err" id="btErr"></div>
+  </section>
+  <section class="card" id="btOut" hidden>
+    <div class="s" style="font-size:13px;color:var(--sub)" id="btHead"></div>
+    <h3 style="margin:2px 0 6px;font-size:15px">시세 차트 <span class="s" style="font-weight:400;font-size:12px;color:var(--sub)">· 점 = 진입 (초록 익절 · 빨강 청산 · 회색 시간종료)</span></h3>
+    <div class="pills" id="btTf" style="margin-bottom:6px"></div>
+    <div class="chart" id="btPx" style="height:300px"></div>
+    <input type="range" id="btPan" min="0" max="1000" step="1" value="1000" aria-label="차트 구간 이동" hidden>
+    <div class="hint" id="btPxN" style="margin-top:0"></div>
+    <div class="num" id="btBig" style="margin-top:14px;font-size:44px;font-weight:700;line-height:1.15"></div>
+    <div class="hint" id="btSub" style="margin-top:2px"></div>
+    <div class="chart" id="btChart" style="margin-top:12px"></div>
+    <div class="guide" id="btVerdict" style="margin-top:12px;border-radius:0 12px 12px 0"></div>
+    <h3 style="margin:16px 0 6px;font-size:15px">x(연속 하락봉)별 비교</h3>
+    <div class="tbl"><table><thead><tr><th>x</th><th>매매</th><th>승률</th><th>청산</th><th>최종</th><th>낙폭</th></tr></thead><tbody id="btTbl"></tbody></table></div>
+    <div class="hint">행을 누르면 그 x로 위 그래프가 바뀌어요. 한 봉 안에서 청산가와 익절가에 모두 닿으면 청산으로 계산해요. 수익을 보장하지 않는 과거 결과예요.</div>
+  </section>
+</main>
+
 <main class="wrap page" id="pRec" hidden>
   <div class="k6">
     <div><small>승률</small><b id="rW">–</b></div>
@@ -480,20 +517,20 @@ function guideOf(r){
 /* ================= RENDER: CALC ================= */
 function renderHeader(){
   const C=capital(),has=S.settings.start!==null&&S.settings.start!=='';
-  $('#capV').textContent=has?f2(C)+' USDT':'–';$('#marV').textContent=has?f2(C*0.01)+' USDT':'–';
+  $('#capV').textContent=has?f2(C)+' USDT':'–';{const inv=(Number(S.settings.start)||0)+S.records.reduce((a,r)=>a+(r.kind==='dep'?r.amount:0),0),x=$('#capX');if(has&&inv>0){const m=C/inv;x.textContent=`투자금의 ${m.toFixed(2)}배`;x.style.color=m>=1?'var(--gd)':'var(--r)'}else x.textContent=''}$('#marV').textContent=has?f2(C*0.01)+' USDT':'–';
   return has;
 }
-const ICON={calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>',sim:'<path d="M3 17l5-6 4 4 8-9"/><path d="M14 6h6v6"/>',rec:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
+const ICON={bt:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>',sim:'<path d="M3 17l5-6 4 4 8-9"/><path d="M14 6h6v6"/>',rec:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
 function renderNav(){
-  const L=[['calc','계산'],['sim','시뮬'],['rec','기록'],['set','설정']];
+  const L=[['calc','계산'],['sim','시뮬'],['bt','백테'],['rec','기록'],['set','설정']];
   $('#nav').innerHTML=L.map(([k,t])=>`<button data-p="${k}" class="${page===k?'on':''}"${page===k?' aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${t}</button>`).join('');
 }
 $('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.p)});
 
 function render(){
   const has=renderHeader();renderNav();applyTheme();
-  $('#pCalc').hidden=page!=='calc';$('#pSim').hidden=page!=='sim';$('#pRec').hidden=page!=='rec';$('#pSet').hidden=page!=='set';
-  if(page==='calc')renderCalc(has);else if(page==='sim')renderSim();else if(page==='rec')renderRec();
+  $('#pCalc').hidden=page!=='calc';$('#pSim').hidden=page!=='sim';$('#pRec').hidden=page!=='rec';$('#pBt').hidden=page!=='bt';$('#pSet').hidden=page!=='set';
+  if(page==='calc')renderCalc(has);else if(page==='sim')renderSim();else if(page==='rec')renderRec();else if(page==='bt'&&BT.res)btRender();
 }
 function renderCalc(has){
   const r=calc();lastCalc=r;
@@ -559,7 +596,7 @@ function renderList(){
   $('#list').innerHTML=rows.map(x=>{
     const dt=new Date(x.ts).toLocaleString('ko-KR',{year:'2-digit',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
     if(x.kind==='trade'){
-      return `<div class="it"><span class="badge b-${x.side==='short'?'short':'long'}">${x.side==='short'?'숏':'롱'} ${esc(x.lev)}×</span>
+      return `<div class="it"><span class="lead"><span class="badge b-${x.side==='short'?'short':'long'}">${x.side==='short'?'숏':'롱'} ${esc(x.lev)}×</span>${coinIcon(x.coin)}</span>
       <div><div class="d num">${f2(x.entry)} → ${f2(x.exit)}</div><div class="t">${esc(dt)} · 진입금 ${f2(x.margin)} · 수수료 ${f2(x.fee)} · ${esc(ZT[x.zone]||'')}</div></div>
       <div class="v ${x.net>0?'pos':x.net<0?'neg':''}">${sg(x.net)}<div class="t">${pc(x.roe)}</div></div>
       <button class="del" data-id="${esc(x.id)}">삭제</button>${x.memo?`<div class="m">${esc(x.memo)}</div>`:''}</div>`;
@@ -869,6 +906,33 @@ $('#cmpBtn').onclick=()=>{cmpOpen=true;renderCmp();$('#cmp').scrollIntoView({beh
 $('#cmpClose').onclick=()=>{cmpOpen=false;$('#cmp').hidden=true};
 $('#cmpPick').addEventListener('change',e=>{const c=e.target;if(!c.dataset.id)return;if(c.checked){if(cmpSel.size>=4){c.checked=false;toast('최대 4개까지 비교할 수 있어요.');return}cmpSel.add(c.dataset.id)}else cmpSel.delete(c.dataset.id);renderCmp()});
 
+/* ================= COIN ================= */
+const COINS={
+  BTC:{n:['btc','비트코인','비트','bitcoin'],c:'#F7931A',g:'₿'},
+  ETH:{n:['eth','이더리움','이더','ethereum'],c:'#627EEA',g:'Ξ'},
+  XRP:{n:['xrp','리플','ripple'],c:'#23292F',logo:'xrp'},
+  SOL:{n:['sol','솔라나','solana'],c:'#7B3FE4',g:'S'},
+  DOGE:{n:['doge','도지','도지코인','dogecoin'],c:'#C2A633',g:'Ð'},
+  ADA:{n:['ada','에이다','카르다노','cardano'],c:'#0033AD',g:'₳'},
+  BNB:{n:['bnb','바이낸스코인','바낸','binancecoin'],c:'#D9A416',g:'B'},
+  TRX:{n:['trx','트론','tron'],c:'#C62828',g:'T'}
+};
+function coinKey(t){
+  let q=String(t||'').toLowerCase().replace(/[\s\/\-_]/g,'').replace(/(usdt|perp|선물)$/,'');
+  if(!q)return '';
+  for(const k in COINS)if(k.toLowerCase()===q||COINS[k].n.includes(q))return k;
+  for(const k in COINS)if(COINS[k].n.some(n=>q.startsWith(n)&&n.length>=2)){return k}
+  return String(t).trim().toUpperCase().slice(0,20);
+}
+function coinIcon(raw){
+  const k=coinKey(raw);if(!k)return '';
+  const d=COINS[k],hex='12,1 21.53,6.5 21.53,17.5 12,23 2.47,17.5 2.47,6.5';
+  let inner;
+  if(d&&d.logo==='xrp')inner='<path d="M6.6 7.2c1.6 3.2 3.4 4.8 5.4 4.8s3.8-1.6 5.4-4.8M6.6 16.8c1.6-3.2 3.4-4.8 5.4-4.8s3.8 1.6 5.4 4.8" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>';
+  else{const g=d?d.g:(k.length>3?k.slice(0,3):k);inner=`<text x="12" y="12" text-anchor="middle" dominant-baseline="central" fill="#fff" font-family="'Space Grotesk',sans-serif" font-weight="700" font-size="${g.length>2?6.5:g.length>1?8.5:11}">${esc(g)}</text>`}
+  return `<svg class="coin" viewBox="0 0 24 24" role="img" aria-label="${esc(k)}"><title>${esc(k)}</title><polygon points="${hex}" fill="${d?d.c:'#5b6b62'}" stroke="rgba(255,255,255,.18)" stroke-width=".6" stroke-linejoin="round"/>${inner}</svg>`;
+}
+
 /* ================= STORAGE ================= */
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v){Object.assign(S.settings,v.settings);Object.assign(S.inputs,v.inputs);S.records=v.records||[];S.sims=v.sims||[]}}catch(e){}}
@@ -899,20 +963,20 @@ async function delSim(id){clearTimeout(simDeb[id]);dirty.delete(id);if(remote)aw
 /* ================= NAV ================= */
 function go(t){
   if(t==='sim'){t=S.sims.some(s=>s.id===activeSim)?activeSim:(S.sims[0]?.id||'sim')}
-  if(t==='calc'||t==='rec'||t==='set'){page=t}
+  if(t==='calc'||t==='rec'||t==='set'||t==='bt'){page=t}
   else if(t==='sim'){page='sim';activeSim=null}
   else if(S.sims.some(s=>s.id===t)){page='sim';activeSim=t}
   else page='calc';
   const h=page==='calc'?'':page==='sim'?(activeSim?'#sim-'+activeSim:'#sim'):'#'+page;
   if(location.hash!==h)try{history.replaceState(null,'',h||location.pathname+location.search)}catch(e){location.hash=h}
   if(page==='sim'&&activeSim)fillSim();
-  if(page==='set'){fill()}
+  if(page==='set'){fill()}if(page==='bt'&&!BT.candles)btFill();
   render();scrollTo(0,0);
 }
 function fromHash(){
   const h=location.hash.replace('#','');
   if(h.startsWith('sim-')){const id=h.slice(4);if(!S.sims.some(s=>s.id===id)){wantSim=id;go('calc');return}go(id)}
-  else if(h==='sim'||h==='rec'||h==='set')go(h);else go('calc');
+  else if(h==='sim'||h==='rec'||h==='set'||h==='bt')go(h);else go('calc');
 }
 window.addEventListener('hashchange',fromHash);
 
@@ -921,7 +985,7 @@ function fill(){
   const i=S.inputs;
   for(const b of document.querySelectorAll('#side button'))b.classList.toggle('on',b.dataset.v===i.side);
   $('#levR').value=i.lev;$('#levN').value=i.lev;$('#entry').value=i.entry;$('#exit').value=i.exit;$('#fee').value=i.fee;
-  $('#cStart').value=S.settings.start??'';$('#cLo').value=S.settings.tpLo;$('#cHi').value=S.settings.tpHi;
+  $('#coin').value=i.coin||'';$('#cStart').value=S.settings.start??'';$('#cLo').value=S.settings.tpLo;$('#cHi').value=S.settings.tpHi;
 }
 function onIn(){
   if(this.id==='levR'||this.id==='levN'){if(this.id==='levN'&&this.value==='')return;const L=clamp(Math.round(+this.value||1),1,100);S.inputs.lev=L;$('#levR').value=L;if(this.id==='levR')$('#levN').value=L}
@@ -929,6 +993,7 @@ function onIn(){
   render();writeSoon();
 }
 for(const id of ['levR','levN','entry','exit','fee'])$('#'+id).addEventListener('input',onIn);
+$('#coin').addEventListener('input',()=>{S.inputs.coin=$('#coin').value;writeSoon()});
 $('#levN').addEventListener('change',()=>{$('#levN').value=S.inputs.lev});
 $('#side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.inputs.side=b.dataset.v;fill();render();writeSoon()});
 $('#tpLoB').onclick=()=>{if(lastCalc?.ok){S.inputs.exit=+lastCalc.lo.p.toFixed(2);fill();render();writeSoon()}};
@@ -941,7 +1006,7 @@ $('#toastU').onclick=async()=>{if(undoFn){const f=undoFn;undoFn=null;$('#toast')
 
 $('#saveT').onclick=async()=>{
   const r=lastCalc;if(!(r?.ok&&r.hasX))return;
-  const rec={kind:'trade',ts:Date.now(),side:S.inputs.side,lev:r.L,entry:r.e,exit:r.x,margin:r.M,feeRate:+S.inputs.fee||0,fee:r.fees,net:r.net,roe:r.roe,zone:r.zone,memo:$('#memo').value.trim()};
+  const rec={kind:'trade',ts:Date.now(),side:S.inputs.side,lev:r.L,entry:r.e,exit:r.x,margin:r.M,feeRate:+S.inputs.fee||0,fee:r.fees,net:r.net,roe:r.roe,zone:r.zone,memo:$('#memo').value.trim()};{const ck=coinKey($('#coin').value);if(ck)rec.coin=ck}
   $('#saveT').disabled=true;$('#saveErr').textContent='';
   try{await addRec(rec);$('#memo').value='';toast('거래를 저장했어요. 전체 투자금에 반영됐어요.')}
   catch(e){$('#saveErr').textContent=e?.code==='quota_exceeded'?'저장 공간이 가득 찼어요. 오래된 기록을 지워주세요.':'저장하지 못했어요. 다시 시도해 주세요.'}
@@ -1042,6 +1107,179 @@ $('#sDel').onclick=async()=>{
     }catch(err){msg('이 파일은 세시봉 백업 파일이 아니에요.')}
   };
 })();
+
+/* ================= BACKTEST ================= */
+const BT={candles:null,key:'',src:'',x:3,res:null,cfg:null};
+function btCfg(){
+  const b=S.inputs.bt||{},st=S.settings;
+  return Object.assign({coin:S.inputs.coin||'XRP',days:90,from:'',to:'',side:'long',lev:+S.inputs.lev||10,fee:+S.inputs.fee||0.05,k:+(((st.tpLo+st.tpHi)/2)||0.6).toFixed(2),hold:24,x:3},b);
+}
+function btFill(){const c=BT.cfg=btCfg();$('#btCoin').value=c.coin;$('#btDays').value=c.days;$('#btFrom').value=c.from||'';$('#btTo').value=c.to||'';$('#btRange').hidden=c.days!=='custom';$('#btLev').value=c.lev;$('#btFee').value=c.fee;$('#btK').value=c.k;$('#btHold').value=c.hold;BT.x=c.x;
+  for(const b of document.querySelectorAll('#btSide button'))b.classList.toggle('on',b.dataset.v===c.side)}
+function btRead(){
+  const c=BT.cfg||btCfg();
+  c.coin=$('#btCoin').value;c.days=$('#btDays').value==='custom'?'custom':(+$('#btDays').value||90);c.from=$('#btFrom').value;c.to=$('#btTo').value;$('#btRange').hidden=c.days!=='custom';c.lev=clamp(Math.round(+$('#btLev').value||1),1,100);c.fee=Math.max(0,+$('#btFee').value||0);
+  c.k=clamp(+$('#btK').value||0.6,0.05,1);c.hold=clamp(Math.round(+$('#btHold').value||24),1,720);c.x=BT.x;
+  c.side=document.querySelector('#btSide .on')?.dataset.v||'long';
+  BT.cfg=c;S.inputs.bt=Object.assign({},c);writeSoon();return c;
+}
+function btSim(cd,c,x){
+  const n=cd.length,d=c.side==='short'?-1:1,L=c.lev,f=c.fee/100,k=c.k,H=c.hold*4;
+  const start=Number(S.settings.start)||10000;
+  const exits=new Map();let eq=start,open=0,maxOpen=0,streak=0;
+  const v=[start],bars=[null],kinds=[],tj=[],ent=[];let peak=start,mdd=0,tp=0,liq=0,to=0,wins=0,sw=0,sl=0,nw=0,nl=0,cnt=0,unres=0,expo=0;
+  for(let b=0;b<n;b++){
+    const ex=exits.get(b);
+    if(ex){for(const t of ex){const pnl=t.M*t.r;eq=Math.max(0,eq+pnl);open--;v.push(eq);bars.push(pnl);kinds.push(t.kind);tj.push(b);
+      if(t.kind==='tp')tp++;else if(t.kind==='liq')liq++;else to++;
+      if(t.r>0){wins++;sw+=t.r;nw++}else{sl+=-t.r;nl++}
+      if(eq>peak)peak=eq;else if(peak>0)mdd=Math.max(mdd,(peak-eq)/peak)}
+      exits.delete(b)}
+    const q=cd[b];if(q.c<q.o)streak++;else streak=0;
+    if(streak>=x){
+      const e=q.c,liqP=e*(1-d/L),tpP=e*(1+d*k/L);let j=b+1,kind=null,p=0;
+      for(;j<n&&j<=b+H;j++){const z=cd[j];
+        if(d>0?z.l<=liqP:z.h>=liqP){kind='liq';break}
+        if(d>0?z.h>=tpP:z.l<=tpP){kind='tp';p=tpP;break}}
+      if(!kind){if(b+H<=n-1){j=b+H;kind='to';p=cd[j].c}else{unres++;continue}}
+      const r=kind==='liq'?-(1+L*f):L*d*(p-e)/e-L*f*(1+p/e);
+      const M=eq*0.01;if(M<=0)continue;
+      let a=exits.get(j);if(!a){a=[];exits.set(j,a)}a.push({M,r,kind});ent.push({i:b,p:e,kind});
+      open++;cnt++;if(open>maxOpen)maxOpen=open;
+    }
+  }
+  const nT=v.length-1,avgW=nw?sw/nw:0,avgL=nl?sl/nl:0;
+  return{x,n:nT,entered:cnt,unres,tp,liq,to,wins,win:nT?wins/nT:0,mult:eq/start,final:eq,start,mdd,maxOpen,be:(avgW+avgL)>0?avgL/(avgW+avgL):null,avgW,avgL,v,bars,kinds,tj,ent};
+}
+function btRender(){
+  const cd=BT.candles,c=BT.cfg;if(!cd||!cd.length)return;
+  const rows=[];for(let x=2;x<=8;x++)rows.push(btSim(cd,c,x));
+  const cur=rows.find(r=>r.x===BT.x)||btSim(cd,c,BT.x);BT.res=cur;
+  $('#btOut').hidden=false;
+  const dt=t=>new Date(t).toLocaleDateString('ko-KR',{year:'2-digit',month:'2-digit',day:'2-digit'});
+  $('#btHead').textContent=`${coinKey(c.coin)||c.coin} · 15분봉 ${cd.length.toLocaleString()}개 (${dt(cd[0].t)} ~ ${dt(cd[cd.length-1].t)}) · 연속 하락봉 ${BT.x}개 이상 → ${c.side==='short'?'숏':'롱'} ${c.lev}×`;
+  const up=cur.mult>=1;
+  $('#btBig').innerHTML=`<span class="${up?'pos':'neg'}">${cur.mult.toFixed(2)}배</span> <span style="font-size:15px;font-weight:500;color:var(--sub)">시작 ${f2(cur.start)} → ${f2(cur.final)}</span>`;
+  $('#btSub').textContent=cur.n?`매매 ${cur.n.toLocaleString()}번 · 익절 ${cur.tp} · 청산 ${cur.liq} · 시간종료 ${cur.to} · 승률 ${(cur.win*100).toFixed(1)}% · 최대 낙폭 ${(cur.mdd*100).toFixed(1)}% · 동시 최대 ${cur.maxOpen}개`:'이 조건에서는 진입 신호가 없었어요.';
+  let vd;
+  if(!cur.n)vd='<b>진입 신호가 없어요.</b> x를 낮추거나 기간을 늘려보세요.';
+  else{const be=cur.be;const gap=be==null?null:(cur.win-be)*100;
+    vd=`<b>${up?'이 기간에는 이익이었어요.':'이 기간에는 손해였어요.'}</b> 본전이 되려면 승률 ${be==null?'–':(be*100).toFixed(1)}%가 필요한데 실제는 ${(cur.win*100).toFixed(1)}%${gap==null?'':` (${gap>=0?'+':'−'}${Math.abs(gap).toFixed(1)}%p)`}였어요.`;
+    if(cur.unres)vd+=` 끝나지 않은 진입 ${cur.unres}건은 제외했어요.`;
+    if(cur.maxOpen>=20)vd+=` 한때 포지션이 ${cur.maxOpen}개 겹쳤어요. 실제로는 증거금이 부족할 수 있어요.`}
+  $('#btVerdict').innerHTML=vd;
+  $('#btTbl').innerHTML=rows.map(r=>`<tr data-x="${r.x}" style="cursor:pointer${r.x===BT.x?';background:var(--mist);font-weight:700':''}"><td>${r.x}개↑</td><td>${r.n.toLocaleString()}</td><td>${r.n?(r.win*100).toFixed(1)+'%':'–'}</td><td>${r.liq}</td><td class="${r.mult>=1?'pos':'neg'}">${r.n?r.mult.toFixed(2)+'배':'–'}</td><td>${r.n?(r.mdd*100).toFixed(1)+'%':'–'}</td></tr>`).join('');
+  const kl={tp:'익절',liq:'청산',to:'시간종료'};
+  btPxDraw();
+  setChart('btChart',{v:cur.v,base:cur.start,baseLabel:'시작',bars:cur.bars,
+    xl:i=>i===0?'시작':'매매 '+i.toLocaleString(),
+    tip:i=>{if(i===0)return `시작<br><b>${f2(cur.start)}</b>`;return `${i.toLocaleString()}번째 정리 · ${kl[cur.kinds[i-1]]} <b>${sg(cur.bars[i])}</b><br>투자금 <b>${f2(cur.v[i])}</b>`}});
+}
+function btParseCsv(txt){
+  const L=txt.replace(/^﻿/,'').split(/\r?\n/).filter(s=>s.trim());if(L.length<2)return [];
+  const dl=[',',';','\t'].sort((a,b)=>L[0].split(b).length-L[0].split(a).length)[0];
+  const h=L[0].split(dl).map(s=>s.trim().toLowerCase().replace(/"/g,''));
+  const ix=n=>h.findIndex(s=>s===n||s.startsWith(n));
+  let it=h.findIndex(s=>s==='time'||s==='date'||s==='timestamp'||s.startsWith('time')||s.startsWith('date')),io=ix('open'),ih=ix('high'),il=ix('low'),ic=ix('close');
+  if(io<0||ih<0||il<0||ic<0){it=0;io=1;ih=2;il=3;ic=4}if(it<0)it=0;
+  const out=[];
+  for(let i=1;i<L.length;i++){const a=L[i].split(dl).map(s=>s.trim().replace(/"/g,''));
+    let t=a[it];t=/^\d+(\.\d+)?$/.test(t)?(+t>1e12?+t:+t*1000):Date.parse(t);
+    const o=+a[io],hh=+a[ih],l=+a[il],cc=+a[ic];
+    if(isFinite(t)&&[o,hh,l,cc].every(isFinite)&&o>0)out.push({t,o,h:hh,l,c:cc})}
+  out.sort((p,q)=>p.t-q.t);return out;
+}
+async function btFetch(sym,from,to,say){
+  const now=Date.now(),need=Math.ceil((to-from)/9e5),getJ=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
+  const srcs=[
+    {n:'바이낸스 선물',f:async()=>{let end=to,all=[];while(all.length<need&&(!all.length||all[0].t>from)){const j=await getJ(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=15m&limit=1500&endTime=${end}`);if(!Array.isArray(j)||!j.length)break;all=j.map(r=>({t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4]})).concat(all);end=j[0][0]-1;say(all.length,need);if(j.length<2)break}return all}},
+    {n:'바이비트 선물',f:async()=>{let end=to,all=[];while(all.length<need&&(!all.length||all[0].t>from)){const j=await getJ(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}&interval=15&limit=1000&end=${end}`);const l=j?.result?.list;if(!l||!l.length)break;all=l.map(r=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4]})).reverse().concat(all);end=+l[l.length-1][0]-1;say(all.length,need)}return all}},
+    {n:'바이낸스 현물',f:async()=>{let end=to,all=[];while(all.length<need&&(!all.length||all[0].t>from)){const j=await getJ(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=15m&limit=1000&endTime=${end}`);if(!Array.isArray(j)||!j.length)break;all=j.map(r=>({t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4]})).concat(all);end=j[0][0]-1;say(all.length,need);if(j.length<2)break}return all}}
+  ];
+  for(const s of srcs){try{let a=await s.f();if(a.length>50){a=a.filter(q=>q.t+9e5<=now&&q.t>=from&&q.t<to);return{data:a,src:s.n}}}catch(e){}}
+  throw new Error('fail');
+}
+function btUse(data,src,key){BT.pan=1;BT.tf=0;BT.candles=data;BT.src=src;BT.key=key;btRender();
+  const med=data.length>2?data[Math.floor(data.length/2)+1].t-data[Math.floor(data.length/2)].t:9e5;
+  $('#btInfo').textContent=`시세 출처: ${src}`+(Math.abs(med-9e5)>1000?` · 봉 간격이 15분이 아니에요 (${Math.round(med/60000)}분). 15분봉 파일인지 확인하세요.`:'');}
+
+/* ---- price chart ---- */
+const TFS=[[1,'15분'],[4,'1시간'],[16,'4시간'],[96,'1일']];
+const fp=p=>p>=1000?p.toFixed(0):p>=10?p.toFixed(2):p>=1?p.toFixed(3):p.toFixed(5);
+const pxEl=$('#btPx');pxEl.innerHTML='<svg></svg><div class="tip" hidden></div>';
+let pxBars=[],pxG=null;
+function btAgg(cd,m){
+  if(m===1)return cd.map((q,i)=>({t:q.t,o:q.o,h:q.h,l:q.l,c:q.c,a:i,b:i}));
+  const out=[];let cur=null,key=null;
+  for(let i=0;i<cd.length;i++){const q=cd[i],k=Math.floor(q.t/(m*9e5));
+    if(k!==key){key=k;cur={t:q.t,o:q.o,h:q.h,l:q.l,c:q.c,a:i,b:i};out.push(cur)}
+    else{cur.h=Math.max(cur.h,q.h);cur.l=Math.min(cur.l,q.l);cur.c=q.c;cur.b=i}}
+  return out;
+}
+function btPxDraw(){
+  const cd=BT.candles,W=pxEl.clientWidth,H=pxEl.clientHeight,svg=pxEl.children[0];
+  if(!cd||!cd.length||!W){return}
+  const narrow=W<520,pl=narrow?50:62,pr=10,pt=10,pb=24,pw=W-pl-pr,maxBars=Math.max(20,Math.floor(pw/4));
+  let m=BT.tf;if(!m){m=96;for(const [k] of TFS){if(Math.ceil(cd.length/k)<=maxBars){m=k;break}}}
+  $('#btTf').innerHTML=TFS.map(([k,t])=>`<button data-m="${k}" class="${k===m?'on':''}">${t}</button>`).join('')+`<button data-m="0" class="${BT.tf?'':'on'}">자동</button>`;
+  const all=btAgg(cd,m),n=all.length,show=Math.min(n,maxBars),maxS=n-show;
+  const pan=$('#btPan');pan.hidden=maxS<=0;
+  const st=maxS>0?Math.round((BT.pan??1)*maxS):0,bars=all.slice(st,st+show);pxBars=bars;
+  let mn=Infinity,mx=-Infinity;for(const b of bars){if(b.l<mn)mn=b.l;if(b.h>mx)mx=b.h}
+  const yt=nice(mn,mx,5),Y=v=>pt+(1-(v-yt.lo)/(yt.hi-yt.lo))*(H-pt-pb);
+  const slot=pw/bars.length,bw=Math.max(1,Math.min(12,slot*0.7)),X=i=>pl+(i+0.5)*slot;
+  let s='';
+  for(const t of yt.t){const y=Y(t);s+=`<line class="gl2" x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}"/><text x="${pl-6}" y="${y+4}" text-anchor="end">${fp(t)}</text>`}
+  bars.forEach((b,i)=>{const up=b.c>=b.o,col=up?'var(--g)':'var(--r)',x=X(i);
+    s+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(b.h).toFixed(1)}" y2="${Y(b.l).toFixed(1)}" style="stroke:${col}" stroke-width="1"/>`;
+    const y1=Y(Math.max(b.o,b.c)),y2=Y(Math.min(b.o,b.c));
+    s+=`<rect x="${(x-bw/2).toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,y2-y1).toFixed(1)}" style="fill:${col}"/>`});
+  const ent=BT.res?.ent||[],lo=bars[0].a,hi=bars[bars.length-1].b,KC={tp:'var(--g)',liq:'var(--r)',to:'var(--sub)'};
+  let cnt=0;
+  if(ent.length){const idx=new Map();bars.forEach((b,i)=>{for(let j=b.a;j<=b.b;j++)idx.set(j,i)});
+    for(const e of ent){if(e.i<lo||e.i>hi)continue;const i=idx.get(e.i);if(i==null)continue;if(++cnt>700)break;
+      s+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(e.p).toFixed(1)}" r="${bars.length>120?2.2:3.4}" style="fill:${KC[e.kind]};fill-opacity:.9;stroke:var(--card);stroke-width:.8"/>`}}
+  const dtf=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return m>=96?`${d.getMonth()+1}/${d.getDate()}`:`${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`};
+  for(const i of narrow?[0,bars.length-1]:[0,Math.floor(bars.length/2),bars.length-1])s+=`<text x="${X(i)}" y="${H-6}" text-anchor="${i===0?'start':i===bars.length-1?'end':'middle'}">${dtf(bars[i].t)}</text>`;
+  svg.innerHTML=s;pxG={X,Y,pl,pw,n:bars.length,H,m,dtf};
+  $('#btPxN').textContent=`캔들 1개 = ${TFS.find(t=>t[0]===m)[1]}${BT.tf?'':' (자동)'} · 보이는 구간 ${bars.length.toLocaleString()}개 / 전체 ${n.toLocaleString()}개 · 초록 양봉, 빨강 음봉`;
+}
+$('#btTf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;BT.tf=+b.dataset.m;btPxDraw()});
+$('#btPan').addEventListener('input',e=>{BT.pan=+e.target.value/1000;btPxDraw()});
+new ResizeObserver(()=>btPxDraw()).observe(pxEl);
+(function(){const tip=pxEl.children[1],svg=pxEl.children[0];
+  const mv=e=>{if(!pxG||!pxBars.length)return;const r=svg.getBoundingClientRect(),x=e.clientX-r.left,{pl,pw,n,X,Y,H,dtf}=pxG;
+    const i=clamp(Math.floor((x-pl)/pw*n),0,n-1),b=pxBars[i];
+    let h=svg.querySelector('.hvg');if(!h){h=document.createElementNS('http://www.w3.org/2000/svg','g');h.setAttribute('class','hvg');svg.appendChild(h)}
+    h.innerHTML=`<line class="hv" x1="${X(i)}" x2="${X(i)}" y1="${pt0}" y2="${H-22}"/>`;
+    tip.innerHTML=`${dtf(b.t)}<br>시 ${fp(b.o)} · 고 ${fp(b.h)}<br>저 ${fp(b.l)} · 종 <b>${fp(b.c)}</b>`;tip.hidden=false;
+    const tw=tip.offsetWidth,W=pxEl.clientWidth;let lx=X(i)+14;if(lx+tw>W)lx=X(i)-14-tw;tip.style.left=Math.max(0,lx)+'px'};
+  const pt0=10;
+  svg.addEventListener('pointermove',mv);svg.addEventListener('pointerdown',mv);
+  svg.addEventListener('pointerleave',()=>{tip.hidden=true;const h=svg.querySelector('.hvg');if(h)h.remove()})})();
+$('#btSide').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of document.querySelectorAll('#btSide button'))x.classList.toggle('on',x===b);btRead();if(BT.candles)btRender()});
+for(const id of ['btLev','btFee','btK','btHold'])$('#'+id).addEventListener('change',()=>{btRead();if(BT.candles)btRender()});
+$('#btDays').addEventListener('change',btRead);
+for(const id of ['btFrom','btTo'])$('#'+id).addEventListener('change',btRead);
+$('#btTbl').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr)return;BT.x=+tr.dataset.x;btRead();btRender()});
+$('#btRun').onclick=async()=>{
+  const c=btRead(),k=coinKey(c.coin);$('#btErr').textContent='';
+  if(!k){$('#btErr').textContent='종목을 입력해 주세요.';return}
+  const sym=(COINS[k]?k:k.replace(/[^A-Z0-9]/g,''))+'USDT';let to=Date.now(),from;
+  if(c.days==='custom'){const f=Date.parse(c.from),t=Date.parse(c.to);if(!isFinite(f)||!isFinite(t)||t<f){$('#btErr').textContent='시작일과 종료일을 올바르게 골라 주세요.';return}if(t-f>365*864e5){$('#btErr').textContent='기간은 최대 1년까지예요.';return}to=Math.min(t+864e5,Date.now());from=f}
+  else from=to-c.days*864e5;
+  const key=sym+'|'+(c.days==='custom'?c.from+'~'+c.to:c.days);
+  if(BT.candles&&BT.key===key&&BT.src!=='CSV'){btRender();return}
+  const b=$('#btRun');b.disabled=true;
+  try{const r=await btFetch(sym,from,to,(a,n)=>{b.textContent=`불러오는 중… ${Math.min(100,Math.round(a/n*100))}%`});
+    if(r.data.length<100)throw new Error('short');btUse(r.data,r.src,key)}
+  catch(e){$('#btErr').textContent='시세를 불러오지 못했어요. 종목 이름(예: XRP)을 확인하거나, 접속이 막힌 환경이면 TradingView에서 내려받은 CSV를 불러오세요.'}
+  b.disabled=false;b.textContent='시세 불러와 실행';
+};
+$('#btCsvB').onclick=()=>$('#btCsv').click();
+$('#btCsv').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;btRead();
+  const a=btParseCsv(await f.text());if(a.length<100){$('#btErr').textContent='CSV에서 시세를 읽지 못했어요. time, open, high, low, close 열이 있는 15분봉 파일인지 확인하세요.';return}
+  $('#btErr').textContent='';btUse(a,'CSV',f.name)};
 
 /* ================= BOOT ================= */
 loadLocal();const localRecs=S.records.slice(),localSims=S.sims.slice();fill();applyTheme();fromHash();
