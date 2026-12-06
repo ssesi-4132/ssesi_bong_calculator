@@ -339,9 +339,9 @@ td{font-family:"Space Grotesk",sans-serif}
         <label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="btVolOn">거래량 배수 이상만</label><input id="btVol" type="number" inputmode="decimal" min="0.1" step="0.1" aria-label="거래량 배수 (20봉 평균 대비)">
       </div>
       <div id="btSingleOnly" style="grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end">
-        <div style="grid-column:1/-1"><label>방향 (진입 신호 뒤)</label><div class="seg" id="btSide"><button data-v="long" class="on">롱</button><button data-v="short">숏</button></div></div>
-        <div><label for="btK">익절 지점 (× 청산%)</label><input id="btK" type="number" inputmode="decimal" min="0.05" max="1" step="0.05"></div>
+                <div><label for="btK">익절 목표 (가격이 몇 % 오르면)</label><input id="btK" type="number" inputmode="decimal" min="0.1" max="1000" step="any"></div>
         <div><label for="btHold">제한 시간 (시간)</label><input id="btHold" type="number" inputmode="numeric" min="1" max="720" step="1"></div>
+        <div class="hint" id="btKHint" style="grid-column:1/-1;margin:-4px 0 0"></div>
       </div>
     </div>
     <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" id="btRun" style="flex:1">시세 불러와 실행</button><button class="btn" id="btCsvB">CSV</button></div>
@@ -1134,27 +1134,30 @@ $('#sDel').onclick=async()=>{
 const BT={candles:null,key:'',src:'',x:3,res:null,cfg:null,mode:'single',tf:0,pan:1,sel:null,selGo:false,tfilter:'all',tlimit:100,hasVol:false,fnd:null};
 function btCfg(){
   const b=S.inputs.bt||{},st=S.settings;
-  return Object.assign({coin:S.inputs.coin||'XRP',days:90,from:'',to:'',side:'long',lev:+S.inputs.lev||10,fee:+S.inputs.fee||0.05,k:+(((st.tpLo+st.tpHi)/2)||0.6).toFixed(2),hold:24,x:3,rule:'streak',rsiOn:false,rsi:30,volOn:false,vol:2,vp:true,rp:true},b);
+  const c=Object.assign({coin:S.inputs.coin||'XRP',days:90,from:'',to:'',lev:+S.inputs.lev||10,fee:+S.inputs.fee||0.05,hold:24,x:3,rule:'streak',rsiOn:false,rsi:30,volOn:false,vol:2,vp:true,rp:true},b);
+  if(!(c.tpPct>0)){const k=b.k>0?b.k:(((st.tpLo+st.tpHi)/2)||0.6);c.tpPct=+(k*100/c.lev).toFixed(2)}
+  c.side='long';c.x=Math.max(3,+c.x||3);c.k=c.tpPct*c.lev/100;return c;
 }
 function btFill(){const c=BT.cfg=btCfg();
   $('#btCoin').value=c.coin;$('#btDays').value=c.days;$('#btFrom').value=c.from||'';$('#btTo').value=c.to||'';$('#btRange').hidden=c.days!=='custom';
-  $('#btLev').value=c.lev;$('#btFee').value=c.fee;$('#btK').value=c.k;$('#btHold').value=c.hold;$('#btRule').value=c.rule;
+  $('#btLev').value=c.lev;$('#btFee').value=c.fee;$('#btK').value=c.tpPct;$('#btHold').value=c.hold;$('#btRule').value=c.rule;
   $('#btRsiOn').checked=!!c.rsiOn;$('#btRsi').value=c.rsi;$('#btVolOn').checked=!!c.volOn;$('#btVol').value=c.vol;BT.x=c.x;
-  for(const b of document.querySelectorAll('#btSide button'))b.classList.toggle('on',b.dataset.v===c.side);btMode(BT.mode)}
+  btKHint(c);btMode(BT.mode)}
 function btRead(){
   const c=BT.cfg||btCfg();
   c.coin=$('#btCoin').value;c.days=$('#btDays').value==='custom'?'custom':(+$('#btDays').value||90);c.from=$('#btFrom').value;c.to=$('#btTo').value;$('#btRange').hidden=c.days!=='custom';
   c.lev=clamp(Math.round(+$('#btLev').value||1),1,100);c.fee=Math.max(0,+$('#btFee').value||0);
-  c.k=clamp(+$('#btK').value||0.6,0.05,1);c.hold=clamp(Math.round(+$('#btHold').value||24),1,720);c.x=BT.x;
+  c.tpPct=clamp(+$('#btK').value||6,0.1,1000);if(+$('#btK').value>1000)$('#btK').value=1000;c.k=c.tpPct*c.lev/100;c.hold=clamp(Math.round(+$('#btHold').value||24),1,720);c.x=Math.max(3,BT.x);
   c.rule=$('#btRule').value;c.rsiOn=$('#btRsiOn').checked;c.rsi=clamp(+$('#btRsi').value||30,1,99);c.volOn=$('#btVolOn').checked;c.vol=Math.max(0.1,+$('#btVol').value||2);
-  c.side=document.querySelector('#btSide .on')?.dataset.v||'long';
+  c.side='long';btKHint(c);
   BT.cfg=c;S.inputs.bt=Object.assign({},c);writeSoon();return c;
 }
+function btKHint(c){$('#btKHint').textContent=`배율 ${c.lev}×이면 가격이 ${(100/c.lev).toFixed(1)}% 내려가면 청산이에요. 익절은 +${c.tpPct}%에서 해요 (청산 거리의 ${c.k.toFixed(2)}배).`+(c.tpPct>100?' 100%를 넘으면 사실상 닿지 않아서 익절 없이 시간종료·청산만 나와요.':'')}
 function btMode(m){BT.mode=m;
   for(const b of document.querySelectorAll('#btMode button'))b.classList.toggle('on',b.dataset.m===m);
   $('#btSingleOnly').hidden=m!=='single';
   $('#btTitle').textContent=m==='single'?'백테스트':'이득 조건 찾기';
-  $('#btIntro').textContent=m==='single'?'하락 신호가 나올 때마다 종가에 진입했다면 어떻게 됐는지 과거 15분봉으로 확인해요. 포지션은 겹쳐서 잡고, 진입금은 그때 투자금의 1%예요.':'고른 기간에서 x, 익절 지점, 제한 시간, 롱/숏을 모두 바꿔 돌려 보고 이익이 컸던 조건을 찾아요. 배율·수수료·규칙·필터는 아래 값을 써요.';
+  $('#btIntro').textContent=m==='single'?'하락 신호가 나올 때마다 종가에 진입했다면 어떻게 됐는지 과거 15분봉으로 확인해요. 포지션은 겹쳐서 잡고, 진입금은 그때 투자금의 1%예요.':'고른 기간에서 x(3~8), 익절 목표, 제한 시간을 모두 바꿔 돌려 보고 롱으로 이익이 컸던 조건을 찾아요. 배율·수수료·규칙·필터는 아래 값을 써요.';
   $('#btRun').textContent=m==='single'?'시세 불러와 실행':'이득 조건 찾기';
   $('#btFindOut').hidden=m!=='find'||!BT.fnd;
   if(m==='single'&&BT.candles)btRender();else $('#btOut').hidden=true;
@@ -1204,7 +1207,7 @@ function btSim(cd,c,x){
   const nT=v.length-1,avgW=nw?sw/nw:0,avgL=nl?sl/nl:0;
   return{x,n:nT,unres,tp,liq,to,wins,win:nT?wins/nT:0,mult:eq/start,final:eq,start,mdd,maxOpen,be:(avgW+avgL)>0?avgL/(avgW+avgL):null,v,bars,kinds,ent};
 }
-const btXs=c=>c.rule==='break'?[1,2,3,4,5,6,7,8]:[2,3,4,5,6,7,8];
+const btXs=c=>[3,4,5,6,7,8];
 const btRuleTxt=(c,x)=>c.rule==='break'?`상승봉 저가 이탈 후 하락봉 ${x}번째부터`:`연속 하락봉 ${x}개 이상`;
 const btFiltTxt=c=>(c.rsiOn?` · RSI ≤ ${c.rsi}`:'')+(c.volOn?` · 거래량 ≥ 평균×${c.vol}`:'');
 function btRender(){
@@ -1213,7 +1216,7 @@ function btRender(){
   const cur=rows.find(r=>r.x===BT.x)||btSim(cd,c,BT.x);BT.res=cur;
   $('#btOut').hidden=BT.mode!=='single';
   const dt=t=>new Date(t).toLocaleDateString('ko-KR',{year:'2-digit',month:'2-digit',day:'2-digit'});
-  $('#btHead').textContent=`${coinKey(c.coin)||c.coin} · 15분봉 ${cd.length.toLocaleString()}개 (${dt(cd[0].t)} ~ ${dt(cd[cd.length-1].t)}) · ${btRuleTxt(c,BT.x)}${btFiltTxt(c)} → ${c.side==='short'?'숏':'롱'} ${c.lev}×`;
+  $('#btHead').textContent=`${coinKey(c.coin)||c.coin} · 15분봉 ${cd.length.toLocaleString()}개 (${dt(cd[0].t)} ~ ${dt(cd[cd.length-1].t)}) · ${btRuleTxt(c,BT.x)}${btFiltTxt(c)} → 롱 ${c.lev}× · 익절 +${c.tpPct}%`;
   const up=cur.mult>=1;
   $('#btBig').innerHTML=`<span class="${up?'pos':'neg'}">${cur.mult.toFixed(2)}배</span> <span style="font-size:15px;font-weight:500;color:var(--sub)">시작 ${f2(cur.start)} → ${f2(cur.final)}</span>`;
   $('#btSub').textContent=cur.n?`매매 ${cur.n.toLocaleString()}번 · 익절 ${cur.tp} · 청산 ${cur.liq} · 시간종료 ${cur.to} · 승률 ${(cur.win*100).toFixed(1)}% · 최대 낙폭 ${(cur.mdd*100).toFixed(1)}% · 동시 최대 ${cur.maxOpen}개`:'이 조건에서는 진입 신호가 없었어요.';
@@ -1284,7 +1287,7 @@ function btUse(all,src,key,from){
 async function btFind(){
   const c=btRead(),cd=BT.candles;if(!cd||cd.length<200){$('#btErr').textContent='찾기에는 봉이 200개 이상 필요해요. 기간을 늘려 주세요.';return}
   const nTr=Math.floor(cd.length*0.7),trn=cd.slice(0,nTr),tst=cd.slice(nTr);
-  const combos=[];for(const side of ['long','short'])for(let x=1;x<=8;x++)for(const k of [.3,.4,.5,.6,.7,.8,.9])for(const hold of [6,12,24,48])combos.push({side,x,k,hold});
+  const combos=[];for(let x=3;x<=8;x++)for(const k of [.3,.4,.5,.6,.7,.8,.9])for(const hold of [6,12,24,48])combos.push({side:'long',x,k,hold});
   const out=[];let i=0;const b=$('#btRun');b.disabled=true;
   while(i<combos.length){const t0=performance.now();
     while(i<combos.length&&performance.now()-t0<40){const o=combos[i++],a=btSim(trn,Object.assign({},c,o),o.x);if(a.n>=30)out.push({o,a})}
@@ -1300,10 +1303,10 @@ function btFindRender(){
   $('#btFindOut').hidden=BT.mode!=='find';
   $('#btFHead').textContent=`${coinKey(F.c.coin)||F.c.coin} · ${btRuleTxt(F.c,'x')}${btFiltTxt(F.c)} · ${F.c.lev}× · 수수료 ${F.c.fee}% · 찾은 구간 ${dt(cd[0].t)}~${dt(cd[nTr-1].t)}, 검증 구간 ${dt(cd[nTr].t)}~${dt(cd[cd.length-1].t)} · 조합 ${F.total}개 중 매매 30건 이상 ${F.n}개`;
   const ok=e=>e.b.n>=10&&e.b.mult>1,pass=F.top.filter(ok).length;
-  const chg=cd[cd.length-1].c/cd[0].o-1,chgTxt=` 참고로 이 기간 가격은 ${chg>=0?'+':'−'}${Math.abs(chg*100).toFixed(1)}% 움직였어요. 내리는 구간에서는 숏이, 오르는 구간에서는 롱이 유리해 보이기 쉬워요.`;
+  const chg=cd[cd.length-1].c/cd[0].o-1,chgTxt=` 참고로 이 기간 가격은 ${chg>=0?'+':'−'}${Math.abs(chg*100).toFixed(1)}% 움직였어요. 롱만 보기 때문에 오르는 구간에서는 유리해 보이고, 내리는 구간에서는 불리해 보이기 쉬워요.`;
   $('#btTop').innerHTML=F.top.length?F.top.map((e,i)=>{const o=e.o,a=e.a,b=e.b;
     const jd=b.n<10?'<span style="color:var(--sub)">표본 부족</span>':ok(e)?'<b class="pos">통과</b>':'<b class="neg">실패</b>';
-    return `<tr data-i="${i}" style="cursor:pointer"><td>${i+1}</td><td><b>${o.side==='short'?'숏':'롱'}</b> · x${F.c.rule==='break'?'='+o.x+'번째':'≥'+o.x}<br>익절 ${o.k}배 · ${o.hold}시간</td><td class="${a.mult>=1?'pos':'neg'}"><b>${a.mult.toFixed(2)}배</b><br><span style="color:var(--sub);font-weight:400">승률 ${(a.win*100).toFixed(0)}% · ${a.n}건 · 낙폭 ${(a.mdd*100).toFixed(0)}%</span></td><td class="${b.mult>=1?'pos':'neg'}"><b>${b.n?b.mult.toFixed(2)+'배':'–'}</b> ${jd}<br><span style="color:var(--sub);font-weight:400">${b.n}건 · 낙폭 ${(b.mdd*100).toFixed(0)}%</span></td></tr>`}).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--sub);padding:16px">매매가 30건 이상인 조합이 없어요. 기간을 늘리거나 필터를 줄여 보세요.</td></tr>';
+    return `<tr data-i="${i}" style="cursor:pointer"><td>${i+1}</td><td>x${F.c.rule==='break'?'='+o.x+'번째':'≥'+o.x}<br>익절 +${+(o.k*100/F.c.lev).toFixed(2)}% · ${o.hold}시간</td><td class="${a.mult>=1?'pos':'neg'}"><b>${a.mult.toFixed(2)}배</b><br><span style="color:var(--sub);font-weight:400">승률 ${(a.win*100).toFixed(0)}% · ${a.n}건 · 낙폭 ${(a.mdd*100).toFixed(0)}%</span></td><td class="${b.mult>=1?'pos':'neg'}"><b>${b.n?b.mult.toFixed(2)+'배':'–'}</b> ${jd}<br><span style="color:var(--sub);font-weight:400">${b.n}건 · 낙폭 ${(b.mdd*100).toFixed(0)}%</span></td></tr>`}).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--sub);padding:16px">매매가 30건 이상인 조합이 없어요. 기간을 늘리거나 필터를 줄여 보세요.</td></tr>';
   $('#btFV').innerHTML=!F.top.length?'<b>찾은 조건이 없어요.</b>':pass?`<b>상위 ${F.top.length}개 중 ${pass}개가 검증 구간에서도 이익이었어요.</b> 그래도 한 종목, 한 기간의 결과라서 다른 기간·종목에서도 같은지 확인해 보세요.`+chgTxt:`<b>검증 구간에서도 이익이었던 조건이 없어요.</b> 앞 구간에서 좋아 보인 조건이 우연이었을 가능성이 커요.`+chgTxt;
   $('#btFindOut').scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -1383,7 +1386,6 @@ $('#btTf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
   btPxDraw()});
 $('#btPan').addEventListener('input',e=>{BT.pan=+e.target.value/1000;btPxDraw()});
 $('#btMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)btMode(b.dataset.m)});
-$('#btSide').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of document.querySelectorAll('#btSide button'))x.classList.toggle('on',x===b);btRead();if(BT.candles&&BT.mode==='single')btRender()});
 for(const id of ['btLev','btFee','btK','btHold','btRule','btRsiOn','btRsi','btVolOn','btVol'])$('#'+id).addEventListener('change',()=>{btRead();if(BT.candles&&BT.mode==='single')btRender()});
 $('#btDays').addEventListener('change',btRead);
 for(const id of ['btFrom','btTo'])$('#'+id).addEventListener('change',btRead);
@@ -1392,8 +1394,8 @@ $('#btTrF').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 $('#btMore').onclick=()=>{BT.tlimit+=100;btTrades()};
 $('#btTr').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;BT.sel=+tr.dataset.id;BT.selGo=true;btTrades();btPxDraw();pxEl.scrollIntoView({behavior:'smooth',block:'center'})});
 $('#btTop').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(!tr||!BT.fnd)return;const o=BT.fnd.top[+tr.dataset.i].o,c=BT.cfg;
-  c.side=o.side;c.k=o.k;c.hold=o.hold;c.x=o.x;BT.x=o.x;S.inputs.bt=Object.assign({},c);writeSoon();
-  for(const b of document.querySelectorAll('#btSide button'))b.classList.toggle('on',b.dataset.v===o.side);$('#btK').value=o.k;$('#btHold').value=o.hold;
+  c.side='long';c.tpPct=+(o.k*100/c.lev).toFixed(2);c.k=c.tpPct*c.lev/100;c.hold=o.hold;c.x=o.x;BT.x=o.x;S.inputs.bt=Object.assign({},c);writeSoon();
+  $('#btK').value=c.tpPct;$('#btHold').value=o.hold;btKHint(c);
   BT.tfilter='all';btMode('single');window.scrollTo(0,0)});
 $('#btRun').onclick=async()=>{
   const c=btRead(),k=coinKey(c.coin);$('#btErr').textContent='';
