@@ -324,22 +324,31 @@ td{font-family:"Space Grotesk",sans-serif}
 <!-- ============ 기록 ============ -->
 <main class="wrap page" id="pBt" hidden>
   <section class="card">
-    <h2>백테스트 · 연속 하락봉 전략</h2>
-    <div class="hint" style="margin:0 0 10px">15분봉에서 하락봉이 x개 이상 연속될 때마다 종가에 진입했다면 어떻게 됐는지 과거 시세로 확인해요. 연속 4개, 5개째에도 계속 진입하고, 포지션은 겹쳐서 잡아요. 진입금은 그때 투자금의 1%예요.</div>
+    <div class="pills" id="btMode" style="margin-bottom:10px"><button data-m="single" class="on">단일 실행</button><button data-m="find">전략 찾기</button></div>
+    <h2 id="btTitle">백테스트</h2>
+    <div class="hint" style="margin:0 0 10px" id="btIntro"></div>
     <div class="setg">
       <div><label for="btCoin">종목</label><input id="btCoin" list="coinList" maxlength="20" placeholder="예: XRP, 리플" autocomplete="off"></div>
       <div><label for="btDays">기간</label><select id="btDays"><option value="30">최근 30일</option><option value="90" selected>최근 3개월</option><option value="180">최근 6개월</option><option value="365">최근 1년</option><option value="custom">날짜 직접 지정</option></select></div>
       <div id="btRange" style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px" hidden><div><label for="btFrom">시작일</label><input id="btFrom" type="date"></div><div><label for="btTo">종료일</label><input id="btTo" type="date"></div></div>
-      <div style="grid-column:1/-1"><label>방향 (하락봉이 이어진 뒤)</label><div class="seg" id="btSide"><button data-v="long" class="on">롱</button><button data-v="short">숏</button></div></div>
       <div><label for="btLev">배율</label><input id="btLev" type="number" inputmode="numeric" min="1" max="100" step="1"></div>
       <div><label for="btFee">수수료 %</label><input id="btFee" type="number" inputmode="decimal" min="0" step="any"></div>
-      <div><label for="btK">익절 지점 (× 청산%)</label><input id="btK" type="number" inputmode="decimal" min="0.05" max="1" step="0.05"></div>
-      <div><label for="btHold">제한 시간 (시간)</label><input id="btHold" type="number" inputmode="numeric" min="1" max="720" step="1"></div>
+      <div style="grid-column:1/-1"><label for="btRule">진입 규칙</label><select id="btRule"><option value="streak">연속 하락봉 x개 이상</option><option value="break">상승봉 저가 이탈 후 하락봉 x번째부터</option></select></div>
+      <div style="grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;align-items:center">
+        <label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="btRsiOn">RSI(14) 이하만</label><input id="btRsi" type="number" inputmode="numeric" min="1" max="99" step="1" aria-label="RSI 기준값">
+        <label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" id="btVolOn">거래량 배수 이상만</label><input id="btVol" type="number" inputmode="decimal" min="0.1" step="0.1" aria-label="거래량 배수 (20봉 평균 대비)">
+      </div>
+      <div id="btSingleOnly" style="grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end">
+        <div style="grid-column:1/-1"><label>방향 (진입 신호 뒤)</label><div class="seg" id="btSide"><button data-v="long" class="on">롱</button><button data-v="short">숏</button></div></div>
+        <div><label for="btK">익절 지점 (× 청산%)</label><input id="btK" type="number" inputmode="decimal" min="0.05" max="1" step="0.05"></div>
+        <div><label for="btHold">제한 시간 (시간)</label><input id="btHold" type="number" inputmode="numeric" min="1" max="720" step="1"></div>
+      </div>
     </div>
     <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" id="btRun" style="flex:1">시세 불러와 실행</button><button class="btn" id="btCsvB">CSV</button></div>
     <input type="file" id="btCsv" accept=".csv,text/csv,text/plain" hidden>
     <div class="hint" id="btInfo"></div><div class="err" id="btErr"></div>
   </section>
+
   <section class="card" id="btOut" hidden>
     <div class="s" style="font-size:13px;color:var(--sub)" id="btHead"></div>
     <h3 style="margin:2px 0 6px;font-size:15px">시세 차트 <span class="s" style="font-weight:400;font-size:12px;color:var(--sub)">· 점 = 진입 (초록 익절 · 빨강 청산 · 회색 시간종료)</span></h3>
@@ -351,9 +360,22 @@ td{font-family:"Space Grotesk",sans-serif}
     <div class="hint" id="btSub" style="margin-top:2px"></div>
     <div class="chart" id="btChart" style="margin-top:12px"></div>
     <div class="guide" id="btVerdict" style="margin-top:12px;border-radius:0 12px 12px 0"></div>
-    <h3 style="margin:16px 0 6px;font-size:15px">x(연속 하락봉)별 비교</h3>
+    <h3 style="margin:16px 0 6px;font-size:15px">x별 비교</h3>
     <div class="tbl"><table><thead><tr><th>x</th><th>매매</th><th>승률</th><th>청산</th><th>최종</th><th>낙폭</th></tr></thead><tbody id="btTbl"></tbody></table></div>
-    <div class="hint">행을 누르면 그 x로 위 그래프가 바뀌어요. 한 봉 안에서 청산가와 익절가에 모두 닿으면 청산으로 계산해요. 수익을 보장하지 않는 과거 결과예요.</div>
+    <div class="hint">행을 누르면 그 x로 위 그래프와 아래 거래 표가 바뀌어요. 한 봉 안에서 청산가와 익절가에 모두 닿으면 청산으로 계산해요. 수익을 보장하지 않는 과거 결과예요.</div>
+    <h3 style="margin:16px 0 6px;font-size:15px" id="btTrT">거래 내역</h3>
+    <div class="pills" id="btTrF" style="margin-bottom:8px"></div>
+    <div class="tbl" style="max-height:none"><table><thead><tr><th>진입</th><th>매도</th><th>결과</th><th style="text-align:right">손익</th></tr></thead><tbody id="btTr"></tbody></table></div>
+    <button class="btn" id="btMore" style="width:100%;margin-top:8px" hidden>더 보기</button>
+    <div class="hint">행을 누르면 위 차트에서 그 매매 위치를 보여줘요. 시각은 봉 기준이라 몇 분 차이가 날 수 있어요.</div>
+  </section>
+
+  <section class="card" id="btFindOut" hidden>
+    <h3 style="margin:0 0 4px;font-size:16px">이득 조건 찾기 결과</h3>
+    <div class="hint" id="btFHead" style="margin:0 0 8px"></div>
+    <div class="tbl" style="max-height:none"><table><thead><tr><th>#</th><th>조건</th><th>찾은 구간 (앞 70%)</th><th>검증 (뒤 30%)</th></tr></thead><tbody id="btTop"></tbody></table></div>
+    <div class="guide" id="btFV" style="margin-top:12px;border-radius:0 12px 12px 0"></div>
+    <div class="hint">행을 누르면 그 조건이 단일 실행으로 넘어가 차트와 거래 표로 볼 수 있어요. 한 기간에 맞춘 조건은 다른 기간에서 안 맞는 경우가 많아서, 뒤 30%에서도 이익인지 함께 보여줘요. 수익을 보장하지 않아요.</div>
   </section>
 </main>
 
@@ -1109,124 +1131,210 @@ $('#sDel').onclick=async()=>{
 })();
 
 /* ================= BACKTEST ================= */
-const BT={candles:null,key:'',src:'',x:3,res:null,cfg:null};
+const BT={candles:null,key:'',src:'',x:3,res:null,cfg:null,mode:'single',tf:0,pan:1,sel:null,selGo:false,tfilter:'all',tlimit:100,hasVol:false,fnd:null};
 function btCfg(){
   const b=S.inputs.bt||{},st=S.settings;
-  return Object.assign({coin:S.inputs.coin||'XRP',days:90,from:'',to:'',side:'long',lev:+S.inputs.lev||10,fee:+S.inputs.fee||0.05,k:+(((st.tpLo+st.tpHi)/2)||0.6).toFixed(2),hold:24,x:3},b);
+  return Object.assign({coin:S.inputs.coin||'XRP',days:90,from:'',to:'',side:'long',lev:+S.inputs.lev||10,fee:+S.inputs.fee||0.05,k:+(((st.tpLo+st.tpHi)/2)||0.6).toFixed(2),hold:24,x:3,rule:'streak',rsiOn:false,rsi:30,volOn:false,vol:2,vp:true,rp:true},b);
 }
-function btFill(){const c=BT.cfg=btCfg();$('#btCoin').value=c.coin;$('#btDays').value=c.days;$('#btFrom').value=c.from||'';$('#btTo').value=c.to||'';$('#btRange').hidden=c.days!=='custom';$('#btLev').value=c.lev;$('#btFee').value=c.fee;$('#btK').value=c.k;$('#btHold').value=c.hold;BT.x=c.x;
-  for(const b of document.querySelectorAll('#btSide button'))b.classList.toggle('on',b.dataset.v===c.side)}
+function btFill(){const c=BT.cfg=btCfg();
+  $('#btCoin').value=c.coin;$('#btDays').value=c.days;$('#btFrom').value=c.from||'';$('#btTo').value=c.to||'';$('#btRange').hidden=c.days!=='custom';
+  $('#btLev').value=c.lev;$('#btFee').value=c.fee;$('#btK').value=c.k;$('#btHold').value=c.hold;$('#btRule').value=c.rule;
+  $('#btRsiOn').checked=!!c.rsiOn;$('#btRsi').value=c.rsi;$('#btVolOn').checked=!!c.volOn;$('#btVol').value=c.vol;BT.x=c.x;
+  for(const b of document.querySelectorAll('#btSide button'))b.classList.toggle('on',b.dataset.v===c.side);btMode(BT.mode)}
 function btRead(){
   const c=BT.cfg||btCfg();
-  c.coin=$('#btCoin').value;c.days=$('#btDays').value==='custom'?'custom':(+$('#btDays').value||90);c.from=$('#btFrom').value;c.to=$('#btTo').value;$('#btRange').hidden=c.days!=='custom';c.lev=clamp(Math.round(+$('#btLev').value||1),1,100);c.fee=Math.max(0,+$('#btFee').value||0);
+  c.coin=$('#btCoin').value;c.days=$('#btDays').value==='custom'?'custom':(+$('#btDays').value||90);c.from=$('#btFrom').value;c.to=$('#btTo').value;$('#btRange').hidden=c.days!=='custom';
+  c.lev=clamp(Math.round(+$('#btLev').value||1),1,100);c.fee=Math.max(0,+$('#btFee').value||0);
   c.k=clamp(+$('#btK').value||0.6,0.05,1);c.hold=clamp(Math.round(+$('#btHold').value||24),1,720);c.x=BT.x;
+  c.rule=$('#btRule').value;c.rsiOn=$('#btRsiOn').checked;c.rsi=clamp(+$('#btRsi').value||30,1,99);c.volOn=$('#btVolOn').checked;c.vol=Math.max(0.1,+$('#btVol').value||2);
   c.side=document.querySelector('#btSide .on')?.dataset.v||'long';
   BT.cfg=c;S.inputs.bt=Object.assign({},c);writeSoon();return c;
 }
+function btMode(m){BT.mode=m;
+  for(const b of document.querySelectorAll('#btMode button'))b.classList.toggle('on',b.dataset.m===m);
+  $('#btSingleOnly').hidden=m!=='single';
+  $('#btTitle').textContent=m==='single'?'백테스트':'이득 조건 찾기';
+  $('#btIntro').textContent=m==='single'?'하락 신호가 나올 때마다 종가에 진입했다면 어떻게 됐는지 과거 15분봉으로 확인해요. 포지션은 겹쳐서 잡고, 진입금은 그때 투자금의 1%예요.':'고른 기간에서 x, 익절 지점, 제한 시간, 롱/숏을 모두 바꿔 돌려 보고 이익이 컸던 조건을 찾아요. 배율·수수료·규칙·필터는 아래 값을 써요.';
+  $('#btRun').textContent=m==='single'?'시세 불러와 실행':'이득 조건 찾기';
+  $('#btFindOut').hidden=m!=='find'||!BT.fnd;
+  if(m==='single'&&BT.candles)btRender();else $('#btOut').hidden=true;
+}
+/* ---- indicators ---- */
+function btInd(a){
+  const P=14;let ag=0,al=0;
+  for(let i=0;i<a.length;i++){const q=a[i];q.rsi=null;
+    if(i>=1){const d=q.c-a[i-1].c,g=d>0?d:0,l=d<0?-d:0;
+      if(i<=P){ag+=g;al+=l;if(i===P){ag/=P;al/=P;q.rsi=al===0?100:100-100/(1+ag/al)}}
+      else{ag=(ag*(P-1)+g)/P;al=(al*(P-1)+l)/P;q.rsi=al===0?100:100-100/(1+ag/al)}}
+    if(i>=20){let s=0;for(let j=i-20;j<i;j++)s+=a[j].v;q.va=s/20}else q.va=null}
+}
+/* ---- engine ---- */
 function btSim(cd,c,x){
-  const n=cd.length,d=c.side==='short'?-1:1,L=c.lev,f=c.fee/100,k=c.k,H=c.hold*4;
-  const start=Number(S.settings.start)||10000;
-  const exits=new Map();let eq=start,open=0,maxOpen=0,streak=0;
-  const v=[start],bars=[null],kinds=[],tj=[],ent=[];let peak=start,mdd=0,tp=0,liq=0,to=0,wins=0,sw=0,sl=0,nw=0,nl=0,cnt=0,unres=0,expo=0;
+  const n=cd.length,d=c.side==='short'?-1:1,L=c.lev,f=c.fee/100,k=c.k,H=c.hold*4,start=Number(S.settings.start)||10000;
+  const exits=new Map();let eq=start,open=0,maxOpen=0,streak=0,ref=null,cnt=0;
+  const v=[start],bars=[null],kinds=[],ent=[];let peak=start,mdd=0,tp=0,liq=0,to=0,wins=0,sw=0,sl=0,nw=0,nl=0,unres=0;
   for(let b=0;b<n;b++){
     const ex=exits.get(b);
-    if(ex){for(const t of ex){const pnl=t.M*t.r;eq=Math.max(0,eq+pnl);open--;v.push(eq);bars.push(pnl);kinds.push(t.kind);tj.push(b);
+    if(ex){for(const t of ex){const pnl=t.M*t.r;eq=Math.max(0,eq+pnl);open--;t.pnl=pnl;t.eq=eq;v.push(eq);bars.push(pnl);kinds.push(t.kind);
       if(t.kind==='tp')tp++;else if(t.kind==='liq')liq++;else to++;
       if(t.r>0){wins++;sw+=t.r;nw++}else{sl+=-t.r;nl++}
       if(eq>peak)peak=eq;else if(peak>0)mdd=Math.max(mdd,(peak-eq)/peak)}
       exits.delete(b)}
-    const q=cd[b];if(q.c<q.o)streak++;else streak=0;
-    if(streak>=x){
-      const e=q.c,liqP=e*(1-d/L),tpP=e*(1+d*k/L);let j=b+1,kind=null,p=0;
-      for(;j<n&&j<=b+H;j++){const z=cd[j];
-        if(d>0?z.l<=liqP:z.h>=liqP){kind='liq';break}
-        if(d>0?z.h>=tpP:z.l<=tpP){kind='tp';p=tpP;break}}
-      if(!kind){if(b+H<=n-1){j=b+H;kind='to';p=cd[j].c}else{unres++;continue}}
-      const r=kind==='liq'?-(1+L*f):L*d*(p-e)/e-L*f*(1+p/e);
-      const M=eq*0.01;if(M<=0)continue;
-      let a=exits.get(j);if(!a){a=[];exits.set(j,a)}a.push({M,r,kind});ent.push({i:b,p:e,kind});
-      open++;cnt++;if(open>maxOpen)maxOpen=open;
-    }
+    const q=cd[b];let sig;
+    if(c.rule==='break'){
+      if(q.c>q.o){ref=q.l;cnt=0}
+      else if(q.c<q.o){if(cnt>0)cnt++;else if(ref!=null&&q.c<ref)cnt=1}
+      else cnt=0;
+      sig=cnt>=x;
+    }else{if(q.c<q.o)streak++;else streak=0;sig=streak>=x}
+    if(sig&&c.rsiOn&&!(q.rsi!=null&&q.rsi<=c.rsi))sig=false;
+    if(sig&&c.volOn&&!(q.va&&q.v>=q.va*c.vol))sig=false;
+    if(!sig)continue;
+    const e=q.c,liqP=e*(1-d/L),tpP=e*(1+d*k/L);let j=b+1,kind=null,p=0;
+    for(;j<n&&j<=b+H;j++){const z=cd[j];
+      if(d>0?z.l<=liqP:z.h>=liqP){kind='liq';p=liqP;break}
+      if(d>0?z.h>=tpP:z.l<=tpP){kind='tp';p=tpP;break}}
+    if(!kind){if(b+H<=n-1){j=b+H;kind='to';p=cd[j].c}else{unres++;continue}}
+    const r=kind==='liq'?-(1+L*f):L*d*(p-e)/e-L*f*(1+p/e);
+    const M=eq*0.01;if(M<=0)continue;
+    const t={id:ent.length,i:b,j,p:e,xp:p,kind,r,M,pnl:0,eq:0};ent.push(t);
+    let a=exits.get(j);if(!a){a=[];exits.set(j,a)}a.push(t);
+    open++;if(open>maxOpen)maxOpen=open;
   }
   const nT=v.length-1,avgW=nw?sw/nw:0,avgL=nl?sl/nl:0;
-  return{x,n:nT,entered:cnt,unres,tp,liq,to,wins,win:nT?wins/nT:0,mult:eq/start,final:eq,start,mdd,maxOpen,be:(avgW+avgL)>0?avgL/(avgW+avgL):null,avgW,avgL,v,bars,kinds,tj,ent};
+  return{x,n:nT,unres,tp,liq,to,wins,win:nT?wins/nT:0,mult:eq/start,final:eq,start,mdd,maxOpen,be:(avgW+avgL)>0?avgL/(avgW+avgL):null,v,bars,kinds,ent};
 }
+const btXs=c=>c.rule==='break'?[1,2,3,4,5,6,7,8]:[2,3,4,5,6,7,8];
+const btRuleTxt=(c,x)=>c.rule==='break'?`상승봉 저가 이탈 후 하락봉 ${x}번째부터`:`연속 하락봉 ${x}개 이상`;
+const btFiltTxt=c=>(c.rsiOn?` · RSI ≤ ${c.rsi}`:'')+(c.volOn?` · 거래량 ≥ 평균×${c.vol}`:'');
 function btRender(){
   const cd=BT.candles,c=BT.cfg;if(!cd||!cd.length)return;
-  const rows=[];for(let x=2;x<=8;x++)rows.push(btSim(cd,c,x));
+  const rows=btXs(c).map(x=>btSim(cd,c,x));
   const cur=rows.find(r=>r.x===BT.x)||btSim(cd,c,BT.x);BT.res=cur;
-  $('#btOut').hidden=false;
+  $('#btOut').hidden=BT.mode!=='single';
   const dt=t=>new Date(t).toLocaleDateString('ko-KR',{year:'2-digit',month:'2-digit',day:'2-digit'});
-  $('#btHead').textContent=`${coinKey(c.coin)||c.coin} · 15분봉 ${cd.length.toLocaleString()}개 (${dt(cd[0].t)} ~ ${dt(cd[cd.length-1].t)}) · 연속 하락봉 ${BT.x}개 이상 → ${c.side==='short'?'숏':'롱'} ${c.lev}×`;
+  $('#btHead').textContent=`${coinKey(c.coin)||c.coin} · 15분봉 ${cd.length.toLocaleString()}개 (${dt(cd[0].t)} ~ ${dt(cd[cd.length-1].t)}) · ${btRuleTxt(c,BT.x)}${btFiltTxt(c)} → ${c.side==='short'?'숏':'롱'} ${c.lev}×`;
   const up=cur.mult>=1;
   $('#btBig').innerHTML=`<span class="${up?'pos':'neg'}">${cur.mult.toFixed(2)}배</span> <span style="font-size:15px;font-weight:500;color:var(--sub)">시작 ${f2(cur.start)} → ${f2(cur.final)}</span>`;
   $('#btSub').textContent=cur.n?`매매 ${cur.n.toLocaleString()}번 · 익절 ${cur.tp} · 청산 ${cur.liq} · 시간종료 ${cur.to} · 승률 ${(cur.win*100).toFixed(1)}% · 최대 낙폭 ${(cur.mdd*100).toFixed(1)}% · 동시 최대 ${cur.maxOpen}개`:'이 조건에서는 진입 신호가 없었어요.';
   let vd;
-  if(!cur.n)vd='<b>진입 신호가 없어요.</b> x를 낮추거나 기간을 늘려보세요.';
-  else{const be=cur.be;const gap=be==null?null:(cur.win-be)*100;
+  if(!cur.n)vd='<b>진입 신호가 없어요.</b> x를 낮추거나 기간·필터를 바꿔 보세요.';
+  else{const be=cur.be,gap=be==null?null:(cur.win-be)*100;
     vd=`<b>${up?'이 기간에는 이익이었어요.':'이 기간에는 손해였어요.'}</b> 본전이 되려면 승률 ${be==null?'–':(be*100).toFixed(1)}%가 필요한데 실제는 ${(cur.win*100).toFixed(1)}%${gap==null?'':` (${gap>=0?'+':'−'}${Math.abs(gap).toFixed(1)}%p)`}였어요.`;
     if(cur.unres)vd+=` 끝나지 않은 진입 ${cur.unres}건은 제외했어요.`;
     if(cur.maxOpen>=20)vd+=` 한때 포지션이 ${cur.maxOpen}개 겹쳤어요. 실제로는 증거금이 부족할 수 있어요.`}
   $('#btVerdict').innerHTML=vd;
-  $('#btTbl').innerHTML=rows.map(r=>`<tr data-x="${r.x}" style="cursor:pointer${r.x===BT.x?';background:var(--mist);font-weight:700':''}"><td>${r.x}개↑</td><td>${r.n.toLocaleString()}</td><td>${r.n?(r.win*100).toFixed(1)+'%':'–'}</td><td>${r.liq}</td><td class="${r.mult>=1?'pos':'neg'}">${r.n?r.mult.toFixed(2)+'배':'–'}</td><td>${r.n?(r.mdd*100).toFixed(1)+'%':'–'}</td></tr>`).join('');
+  $('#btTbl').innerHTML=rows.map(r=>`<tr data-x="${r.x}" style="cursor:pointer${r.x===BT.x?';background:var(--mist);font-weight:700':''}"><td>${r.x}${c.rule==='break'?'번째':'개↑'}</td><td>${r.n.toLocaleString()}</td><td>${r.n?(r.win*100).toFixed(1)+'%':'–'}</td><td>${r.liq}</td><td class="${r.mult>=1?'pos':'neg'}">${r.n?r.mult.toFixed(2)+'배':'–'}</td><td>${r.n?(r.mdd*100).toFixed(1)+'%':'–'}</td></tr>`).join('');
   const kl={tp:'익절',liq:'청산',to:'시간종료'};
-  btPxDraw();
   setChart('btChart',{v:cur.v,base:cur.start,baseLabel:'시작',bars:cur.bars,
     xl:i=>i===0?'시작':'매매 '+i.toLocaleString(),
     tip:i=>{if(i===0)return `시작<br><b>${f2(cur.start)}</b>`;return `${i.toLocaleString()}번째 정리 · ${kl[cur.kinds[i-1]]} <b>${sg(cur.bars[i])}</b><br>투자금 <b>${f2(cur.v[i])}</b>`}});
+  BT.sel=null;btTrades();btPxDraw();
 }
+/* ---- trade table ---- */
+const KLB={tp:['익절','pos'],liq:['청산','neg'],to:['시간종료','']};
+const btDT=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return `${z(d.getMonth()+1)}/${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};
+function btTrades(){
+  const r=BT.res,cd=BT.candles;if(!r)return;
+  const cnt={all:r.ent.length,tp:r.tp,liq:r.liq,to:r.to},F=BT.tfilter;
+  $('#btTrT').textContent=`거래 내역 (${r.ent.length.toLocaleString()}건)`;
+  $('#btTrF').innerHTML=[['all','전체'],['tp','익절'],['liq','청산'],['to','시간종료']].map(([k,t])=>`<button data-f="${k}" class="${F===k?'on':''}">${t} ${cnt[k]}</button>`).join('');
+  let a=r.ent;if(F!=='all')a=a.filter(t=>t.kind===F);
+  const rows=a.slice().reverse(),show=rows.slice(0,BT.tlimit);
+  $('#btMore').hidden=rows.length<=BT.tlimit;$('#btMore').textContent=`더 보기 (남은 ${rows.length-BT.tlimit}건)`;
+  $('#btTr').innerHTML=show.length?show.map(t=>{
+    const ti=cd[t.i].t+9e5,tj=t.kind==='to'?cd[t.j].t+9e5:cd[t.j].t,hm=Math.round((t.j-t.i)*15),hs=hm>=60?`${Math.floor(hm/60)}시간${hm%60?' '+hm%60+'분':''}`:`${hm}분`;
+    const [lb,cl]=KLB[t.kind];
+    return `<tr data-id="${t.id}" style="cursor:pointer${BT.sel===t.id?';background:var(--mist)':''}"><td>${btDT(ti)}<br><b>${fp(t.p)}</b></td><td>${btDT(tj)}<br><b>${fp(t.xp)}</b></td><td class="${cl}"><b>${lb}</b><br><span style="color:var(--sub);font-weight:400">${hs}</span></td><td style="text-align:right" class="${t.pnl>0?'pos':t.pnl<0?'neg':''}"><b>${sg(t.pnl)}</b><br><span style="font-weight:400">${pc(t.r)}</span></td></tr>`}).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--sub);padding:16px">해당하는 거래가 없어요.</td></tr>';
+}
+/* ---- data ---- */
 function btParseCsv(txt){
   const L=txt.replace(/^﻿/,'').split(/\r?\n/).filter(s=>s.trim());if(L.length<2)return [];
   const dl=[',',';','\t'].sort((a,b)=>L[0].split(b).length-L[0].split(a).length)[0];
   const h=L[0].split(dl).map(s=>s.trim().toLowerCase().replace(/"/g,''));
   const ix=n=>h.findIndex(s=>s===n||s.startsWith(n));
   let it=h.findIndex(s=>s==='time'||s==='date'||s==='timestamp'||s.startsWith('time')||s.startsWith('date')),io=ix('open'),ih=ix('high'),il=ix('low'),ic=ix('close');
+  const iv=h.findIndex(s=>s==='volume'||s==='vol'||s.startsWith('volume'));
   if(io<0||ih<0||il<0||ic<0){it=0;io=1;ih=2;il=3;ic=4}if(it<0)it=0;
   const out=[];
   for(let i=1;i<L.length;i++){const a=L[i].split(dl).map(s=>s.trim().replace(/"/g,''));
     let t=a[it];t=/^\d+(\.\d+)?$/.test(t)?(+t>1e12?+t:+t*1000):Date.parse(t);
-    const o=+a[io],hh=+a[ih],l=+a[il],cc=+a[ic];
-    if(isFinite(t)&&[o,hh,l,cc].every(isFinite)&&o>0)out.push({t,o,h:hh,l,c:cc})}
+    const o=+a[io],hh=+a[ih],l=+a[il],cc=+a[ic],vv=iv>=0?+a[iv]:0;
+    if(isFinite(t)&&[o,hh,l,cc].every(isFinite)&&o>0)out.push({t,o,h:hh,l,c:cc,v:isFinite(vv)?vv:0})}
   out.sort((p,q)=>p.t-q.t);return out;
 }
 async function btFetch(sym,from,to,say){
   const now=Date.now(),need=Math.ceil((to-from)/9e5),getJ=async u=>{const r=await fetch(u);if(!r.ok)throw new Error(r.status);return r.json()};
   const srcs=[
-    {n:'바이낸스 선물',f:async()=>{let end=to,all=[];while(all.length<need&&(!all.length||all[0].t>from)){const j=await getJ(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=15m&limit=1500&endTime=${end}`);if(!Array.isArray(j)||!j.length)break;all=j.map(r=>({t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4]})).concat(all);end=j[0][0]-1;say(all.length,need);if(j.length<2)break}return all}},
-    {n:'바이비트 선물',f:async()=>{let end=to,all=[];while(all.length<need&&(!all.length||all[0].t>from)){const j=await getJ(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}&interval=15&limit=1000&end=${end}`);const l=j?.result?.list;if(!l||!l.length)break;all=l.map(r=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4]})).reverse().concat(all);end=+l[l.length-1][0]-1;say(all.length,need)}return all}},
-    {n:'바이낸스 현물',f:async()=>{let end=to,all=[];while(all.length<need&&(!all.length||all[0].t>from)){const j=await getJ(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=15m&limit=1000&endTime=${end}`);if(!Array.isArray(j)||!j.length)break;all=j.map(r=>({t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4]})).concat(all);end=j[0][0]-1;say(all.length,need);if(j.length<2)break}return all}}
+    {n:'바이낸스 선물',f:async()=>{let end=to,all=[];while(all.length<need&&(!all.length||all[0].t>from)){const j=await getJ(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=15m&limit=1500&endTime=${end}`);if(!Array.isArray(j)||!j.length)break;all=j.map(r=>({t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5]})).concat(all);end=j[0][0]-1;say(all.length,need);if(j.length<2)break}return all}},
+    {n:'바이비트 선물',f:async()=>{let end=to,all=[];while(all.length<need&&(!all.length||all[0].t>from)){const j=await getJ(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}&interval=15&limit=1000&end=${end}`);const l=j?.result?.list;if(!l||!l.length)break;all=l.map(r=>({t:+r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5]})).reverse().concat(all);end=+l[l.length-1][0]-1;say(all.length,need)}return all}},
+    {n:'바이낸스 현물',f:async()=>{let end=to,all=[];while(all.length<need&&(!all.length||all[0].t>from)){const j=await getJ(`https://api.binance.com/api/v3/klines?symbol=${sym}&interval=15m&limit=1000&endTime=${end}`);if(!Array.isArray(j)||!j.length)break;all=j.map(r=>({t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4],v:+r[5]})).concat(all);end=j[0][0]-1;say(all.length,need);if(j.length<2)break}return all}}
   ];
   for(const s of srcs){try{let a=await s.f();if(a.length>50){a=a.filter(q=>q.t+9e5<=now&&q.t>=from&&q.t<to);return{data:a,src:s.n}}}catch(e){}}
   throw new Error('fail');
 }
-function btUse(data,src,key){BT.pan=1;BT.tf=0;BT.candles=data;BT.src=src;BT.key=key;btRender();
-  const med=data.length>2?data[Math.floor(data.length/2)+1].t-data[Math.floor(data.length/2)].t:9e5;
-  $('#btInfo').textContent=`시세 출처: ${src}`+(Math.abs(med-9e5)>1000?` · 봉 간격이 15분이 아니에요 (${Math.round(med/60000)}분). 15분봉 파일인지 확인하세요.`:'');}
-
-/* ---- price chart ---- */
+function btUse(all,src,key,from){
+  btInd(all);let off=from==null?0:all.findIndex(q=>q.t>=from);if(off<0)off=0;
+  BT.pan=1;BT.tf=0;BT.sel=null;BT.res=null;BT.fnd=null;BT.candles=all.slice(off);BT.src=src;BT.key=key;BT.hasVol=BT.candles.some(q=>q.v>0);BT.tlimit=100;
+  const cd=BT.candles,med=cd.length>2?cd[Math.floor(cd.length/2)+1].t-cd[Math.floor(cd.length/2)].t:9e5;
+  $('#btInfo').textContent=`시세 출처: ${src}`+(BT.hasVol?'':' · 거래량 열이 없어 거래량 표시와 필터는 쓸 수 없어요')+(Math.abs(med-9e5)>1000?` · 봉 간격이 15분이 아니에요 (${Math.round(med/60000)}분). 15분봉 파일인지 확인하세요.`:'');
+  if(BT.mode==='single')btRender();else btFind();
+}
+/* ---- strategy finder ---- */
+async function btFind(){
+  const c=btRead(),cd=BT.candles;if(!cd||cd.length<200){$('#btErr').textContent='찾기에는 봉이 200개 이상 필요해요. 기간을 늘려 주세요.';return}
+  const nTr=Math.floor(cd.length*0.7),trn=cd.slice(0,nTr),tst=cd.slice(nTr);
+  const combos=[];for(const side of ['long','short'])for(let x=1;x<=8;x++)for(const k of [.3,.4,.5,.6,.7,.8,.9])for(const hold of [6,12,24,48])combos.push({side,x,k,hold});
+  const out=[];let i=0;const b=$('#btRun');b.disabled=true;
+  while(i<combos.length){const t0=performance.now();
+    while(i<combos.length&&performance.now()-t0<40){const o=combos[i++],a=btSim(trn,Object.assign({},c,o),o.x);if(a.n>=30)out.push({o,a})}
+    b.textContent=`찾는 중… ${Math.round(i/combos.length*100)}%`;await new Promise(r=>setTimeout(r))}
+  out.sort((p,q)=>q.a.mult-p.a.mult);
+  const top=out.slice(0,10).map(e=>({o:e.o,a:e.a,b:btSim(tst,Object.assign({},c,e.o),e.o.x)}));
+  BT.fnd={top,c:Object.assign({},c),n:out.length,total:combos.length};
+  b.disabled=false;b.textContent='이득 조건 찾기';btFindRender();
+}
+function btFindRender(){
+  const F=BT.fnd,cd=BT.candles;if(!F)return;
+  const dt=t=>new Date(t).toLocaleDateString('ko-KR',{year:'2-digit',month:'2-digit',day:'2-digit'}),nTr=Math.floor(cd.length*0.7);
+  $('#btFindOut').hidden=BT.mode!=='find';
+  $('#btFHead').textContent=`${coinKey(F.c.coin)||F.c.coin} · ${btRuleTxt(F.c,'x')}${btFiltTxt(F.c)} · ${F.c.lev}× · 수수료 ${F.c.fee}% · 찾은 구간 ${dt(cd[0].t)}~${dt(cd[nTr-1].t)}, 검증 구간 ${dt(cd[nTr].t)}~${dt(cd[cd.length-1].t)} · 조합 ${F.total}개 중 매매 30건 이상 ${F.n}개`;
+  const ok=e=>e.b.n>=10&&e.b.mult>1,pass=F.top.filter(ok).length;
+  const chg=cd[cd.length-1].c/cd[0].o-1,chgTxt=` 참고로 이 기간 가격은 ${chg>=0?'+':'−'}${Math.abs(chg*100).toFixed(1)}% 움직였어요. 내리는 구간에서는 숏이, 오르는 구간에서는 롱이 유리해 보이기 쉬워요.`;
+  $('#btTop').innerHTML=F.top.length?F.top.map((e,i)=>{const o=e.o,a=e.a,b=e.b;
+    const jd=b.n<10?'<span style="color:var(--sub)">표본 부족</span>':ok(e)?'<b class="pos">통과</b>':'<b class="neg">실패</b>';
+    return `<tr data-i="${i}" style="cursor:pointer"><td>${i+1}</td><td><b>${o.side==='short'?'숏':'롱'}</b> · x${F.c.rule==='break'?'='+o.x+'번째':'≥'+o.x}<br>익절 ${o.k}배 · ${o.hold}시간</td><td class="${a.mult>=1?'pos':'neg'}"><b>${a.mult.toFixed(2)}배</b><br><span style="color:var(--sub);font-weight:400">승률 ${(a.win*100).toFixed(0)}% · ${a.n}건 · 낙폭 ${(a.mdd*100).toFixed(0)}%</span></td><td class="${b.mult>=1?'pos':'neg'}"><b>${b.n?b.mult.toFixed(2)+'배':'–'}</b> ${jd}<br><span style="color:var(--sub);font-weight:400">${b.n}건 · 낙폭 ${(b.mdd*100).toFixed(0)}%</span></td></tr>`}).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--sub);padding:16px">매매가 30건 이상인 조합이 없어요. 기간을 늘리거나 필터를 줄여 보세요.</td></tr>';
+  $('#btFV').innerHTML=!F.top.length?'<b>찾은 조건이 없어요.</b>':pass?`<b>상위 ${F.top.length}개 중 ${pass}개가 검증 구간에서도 이익이었어요.</b> 그래도 한 종목, 한 기간의 결과라서 다른 기간·종목에서도 같은지 확인해 보세요.`+chgTxt:`<b>검증 구간에서도 이익이었던 조건이 없어요.</b> 앞 구간에서 좋아 보인 조건이 우연이었을 가능성이 커요.`+chgTxt;
+  $('#btFindOut').scrollIntoView({behavior:'smooth',block:'start'});
+}
+/* ---- price chart (candles + volume + RSI) ---- */
 const TFS=[[1,'15분'],[4,'1시간'],[16,'4시간'],[96,'1일']];
 const fp=p=>p>=1000?p.toFixed(0):p>=10?p.toFixed(2):p>=1?p.toFixed(3):p.toFixed(5);
+const fvol=n=>n>=1e9?(n/1e9).toFixed(1)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':n.toFixed(0);
 const pxEl=$('#btPx');pxEl.innerHTML='<svg></svg><div class="tip" hidden></div>';
 let pxBars=[],pxG=null;
 function btAgg(cd,m){
-  if(m===1)return cd.map((q,i)=>({t:q.t,o:q.o,h:q.h,l:q.l,c:q.c,a:i,b:i}));
+  if(m===1)return cd.map((q,i)=>({t:q.t,o:q.o,h:q.h,l:q.l,c:q.c,v:q.v,rsi:q.rsi,a:i,b:i}));
   const out=[];let cur=null,key=null;
   for(let i=0;i<cd.length;i++){const q=cd[i],k=Math.floor(q.t/(m*9e5));
-    if(k!==key){key=k;cur={t:q.t,o:q.o,h:q.h,l:q.l,c:q.c,a:i,b:i};out.push(cur)}
-    else{cur.h=Math.max(cur.h,q.h);cur.l=Math.min(cur.l,q.l);cur.c=q.c;cur.b=i}}
+    if(k!==key){key=k;cur={t:q.t,o:q.o,h:q.h,l:q.l,c:q.c,v:q.v,rsi:q.rsi,a:i,b:i};out.push(cur)}
+    else{cur.h=Math.max(cur.h,q.h);cur.l=Math.min(cur.l,q.l);cur.c=q.c;cur.v+=q.v;cur.rsi=q.rsi;cur.b=i}}
   return out;
 }
 function btPxDraw(){
-  const cd=BT.candles,W=pxEl.clientWidth,H=pxEl.clientHeight,svg=pxEl.children[0];
-  if(!cd||!cd.length||!W){return}
-  const narrow=W<520,pl=narrow?50:62,pr=10,pt=10,pb=24,pw=W-pl-pr,maxBars=Math.max(20,Math.floor(pw/4));
+  const cd=BT.candles,W=pxEl.clientWidth,svg=pxEl.children[0],c=BT.cfg||btCfg();
+  if(!cd||!cd.length||!W)return;
+  const vp=c.vp&&BT.hasVol,rp=c.rp,PH=250,VH=62,RH=70,GAP=14,pt=10,pb=22,H=pt+PH+(vp?GAP+VH:0)+(rp?GAP+RH:0)+pb;
+  if(pxEl.style.height!==H+'px')pxEl.style.height=H+'px';
+  const narrow=W<520,pl=narrow?50:62,pr=10,pw=W-pl-pr,maxBars=Math.max(20,Math.floor(pw/4));
   let m=BT.tf;if(!m){m=96;for(const [k] of TFS){if(Math.ceil(cd.length/k)<=maxBars){m=k;break}}}
-  $('#btTf').innerHTML=TFS.map(([k,t])=>`<button data-m="${k}" class="${k===m?'on':''}">${t}</button>`).join('')+`<button data-m="0" class="${BT.tf?'':'on'}">자동</button>`;
+  $('#btTf').innerHTML=TFS.map(([k,t])=>`<button data-m="${k}" class="${k===m?'on':''}">${t}</button>`).join('')+`<button data-m="0" class="${BT.tf?'':'on'}">자동</button>`+(BT.hasVol?`<button data-t="vp" class="${c.vp?'on':''}">거래량</button>`:'')+`<button data-t="rp" class="${c.rp?'on':''}">RSI</button>`;
   const all=btAgg(cd,m),n=all.length,show=Math.min(n,maxBars),maxS=n-show;
-  const pan=$('#btPan');pan.hidden=maxS<=0;
+  if(BT.selGo&&BT.sel!=null&&BT.res){const t=BT.res.ent[BT.sel];if(t){const idx=all.findIndex(b=>b.a<=t.i&&t.i<=b.b),cur=Math.round((BT.pan??1)*maxS);if(idx>=0&&maxS>0&&(idx<cur||idx>=cur+show))BT.pan=clamp((idx-show/2)/maxS,0,1)}BT.selGo=false}
+  const pan=$('#btPan');pan.hidden=maxS<=0;pan.value=Math.round((BT.pan??1)*1000);
   const st=maxS>0?Math.round((BT.pan??1)*maxS):0,bars=all.slice(st,st+show);pxBars=bars;
   let mn=Infinity,mx=-Infinity;for(const b of bars){if(b.l<mn)mn=b.l;if(b.h>mx)mx=b.h}
-  const yt=nice(mn,mx,5),Y=v=>pt+(1-(v-yt.lo)/(yt.hi-yt.lo))*(H-pt-pb);
+  const yt=nice(mn,mx,5),Y=v=>pt+(1-(v-yt.lo)/(yt.hi-yt.lo))*PH;
   const slot=pw/bars.length,bw=Math.max(1,Math.min(12,slot*0.7)),X=i=>pl+(i+0.5)*slot;
   let s='';
   for(const t of yt.t){const y=Y(t);s+=`<line class="gl2" x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}"/><text x="${pl-6}" y="${y+4}" text-anchor="end">${fp(t)}</text>`}
@@ -1234,34 +1342,59 @@ function btPxDraw(){
     s+=`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(b.h).toFixed(1)}" y2="${Y(b.l).toFixed(1)}" style="stroke:${col}" stroke-width="1"/>`;
     const y1=Y(Math.max(b.o,b.c)),y2=Y(Math.min(b.o,b.c));
     s+=`<rect x="${(x-bw/2).toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1,y2-y1).toFixed(1)}" style="fill:${col}"/>`});
-  const ent=BT.res?.ent||[],lo=bars[0].a,hi=bars[bars.length-1].b,KC={tp:'var(--g)',liq:'var(--r)',to:'var(--sub)'};
+  const ent=BT.res?.ent||[],lo=bars[0].a,hi=bars[bars.length-1].b,KC={tp:'var(--g)',liq:'var(--r)',to:'var(--sub)'},idx=new Map();
+  bars.forEach((b,i)=>{for(let j=b.a;j<=b.b;j++)idx.set(j,i)});
   let cnt=0;
-  if(ent.length){const idx=new Map();bars.forEach((b,i)=>{for(let j=b.a;j<=b.b;j++)idx.set(j,i)});
-    for(const e of ent){if(e.i<lo||e.i>hi)continue;const i=idx.get(e.i);if(i==null)continue;if(++cnt>700)break;
-      s+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(e.p).toFixed(1)}" r="${bars.length>120?2.2:3.4}" style="fill:${KC[e.kind]};fill-opacity:.9;stroke:var(--card);stroke-width:.8"/>`}}
+  for(const e of ent){if(e.i<lo||e.i>hi)continue;const i=idx.get(e.i);if(i==null)continue;if(++cnt>700)break;
+    s+=`<circle cx="${X(i).toFixed(1)}" cy="${Y(e.p).toFixed(1)}" r="${bars.length>120?2.2:3.4}" style="fill:${KC[e.kind]};fill-opacity:.9;stroke:var(--card);stroke-width:.8"/>`}
+  const sel=BT.sel!=null?BT.res?.ent[BT.sel]:null;
+  if(sel){const i=idx.get(sel.i),j=idx.get(sel.j);
+    if(i!=null)s+=`<circle cx="${X(i)}" cy="${Y(sel.p)}" r="8" style="fill:none;stroke:var(--ink);stroke-width:2"/>`;
+    if(j!=null){const xx=X(j),yy=Y(sel.xp);s+=`<path d="M${xx},${yy-8}L${xx+8},${yy}L${xx},${yy+8}L${xx-8},${yy}Z" style="fill:${KC[sel.kind]};stroke:var(--ink);stroke-width:2"/>`;
+      if(i!=null)s+=`<line x1="${X(i)}" y1="${Y(sel.p)}" x2="${xx}" y2="${yy}" style="stroke:var(--ink);stroke-width:1.2;stroke-dasharray:3 3"/>`}}
+  let yoff=pt+PH,vTop=0,rTop=0;
+  if(vp){vTop=yoff+GAP;yoff=vTop+VH;
+    const ma=[];for(let i=0;i<all.length;i++){let a=0,cn=0;for(let j=Math.max(0,i-19);j<=i;j++){a+=all[j].v;cn++}ma.push(a/cn)}
+    let vm=0;bars.forEach((b,i)=>{vm=Math.max(vm,b.v,ma[st+i])});vm=vm||1;const VY=v=>vTop+VH-v/vm*VH;
+    s+=`<line class="gl2" x1="${pl}" x2="${W-pr}" y1="${vTop+VH}" y2="${vTop+VH}"/><text x="${pl-6}" y="${vTop+9}" text-anchor="end">${fvol(vm)}</text><text x="${W-pr}" y="${vTop+9}" text-anchor="end">거래량 (선=20봉 평균)</text>`;
+    bars.forEach((b,i)=>{const h=Math.max(0.5,b.v/vm*VH);s+=`<rect x="${(X(i)-bw/2).toFixed(1)}" y="${(vTop+VH-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" style="fill:${b.c>=b.o?'var(--g)':'var(--r)'};fill-opacity:.55"/>`});
+    let p='';bars.forEach((b,i)=>{p+=(i?'L':'M')+X(i).toFixed(1)+','+VY(ma[st+i]).toFixed(1)});s+=`<path d="${p}" style="fill:none;stroke:var(--sub);stroke-width:1.2"/>`}
+  if(rp){rTop=yoff+GAP;yoff=rTop+RH;const RY=v=>rTop+(1-v/100)*RH;
+    s+=`<line class="gl2" x1="${pl}" x2="${W-pr}" y1="${rTop+RH}" y2="${rTop+RH}"/><line class="bl" x1="${pl}" x2="${W-pr}" y1="${RY(70)}" y2="${RY(70)}"/><line class="bl" x1="${pl}" x2="${W-pr}" y1="${RY(30)}" y2="${RY(30)}"/><text x="${pl-6}" y="${RY(70)+4}" text-anchor="end">70</text><text x="${pl-6}" y="${RY(30)+4}" text-anchor="end">30</text><text x="${W-pr}" y="${rTop+9}" text-anchor="end">RSI 14</text>`;
+    let p='',f=true;bars.forEach((b,i)=>{if(b.rsi==null)return;p+=(f?'M':'L')+X(i).toFixed(1)+','+RY(b.rsi).toFixed(1);f=false});s+=`<path d="${p}" style="fill:none;stroke:var(--blue);stroke-width:1.6;stroke-linejoin:round"/>`}
   const dtf=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return m>=96?`${d.getMonth()+1}/${d.getDate()}`:`${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`};
   for(const i of narrow?[0,bars.length-1]:[0,Math.floor(bars.length/2),bars.length-1])s+=`<text x="${X(i)}" y="${H-6}" text-anchor="${i===0?'start':i===bars.length-1?'end':'middle'}">${dtf(bars[i].t)}</text>`;
-  svg.innerHTML=s;pxG={X,Y,pl,pw,n:bars.length,H,m,dtf};
+  svg.innerHTML=s;pxG={X,pl,pw,n:bars.length,H:H-pb,dtf};
   $('#btPxN').textContent=`캔들 1개 = ${TFS.find(t=>t[0]===m)[1]}${BT.tf?'':' (자동)'} · 보이는 구간 ${bars.length.toLocaleString()}개 / 전체 ${n.toLocaleString()}개 · 초록 양봉, 빨강 음봉`;
 }
-$('#btTf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;BT.tf=+b.dataset.m;btPxDraw()});
-$('#btPan').addEventListener('input',e=>{BT.pan=+e.target.value/1000;btPxDraw()});
-new ResizeObserver(()=>btPxDraw()).observe(pxEl);
 (function(){const tip=pxEl.children[1],svg=pxEl.children[0];
-  const mv=e=>{if(!pxG||!pxBars.length)return;const r=svg.getBoundingClientRect(),x=e.clientX-r.left,{pl,pw,n,X,Y,H,dtf}=pxG;
+  const mv=e=>{if(!pxG||!pxBars.length)return;const r=svg.getBoundingClientRect(),x=e.clientX-r.left,{pl,pw,n,X,H,dtf}=pxG;
     const i=clamp(Math.floor((x-pl)/pw*n),0,n-1),b=pxBars[i];
     let h=svg.querySelector('.hvg');if(!h){h=document.createElementNS('http://www.w3.org/2000/svg','g');h.setAttribute('class','hvg');svg.appendChild(h)}
-    h.innerHTML=`<line class="hv" x1="${X(i)}" x2="${X(i)}" y1="${pt0}" y2="${H-22}"/>`;
-    tip.innerHTML=`${dtf(b.t)}<br>시 ${fp(b.o)} · 고 ${fp(b.h)}<br>저 ${fp(b.l)} · 종 <b>${fp(b.c)}</b>`;tip.hidden=false;
+    h.innerHTML=`<line class="hv" x1="${X(i)}" x2="${X(i)}" y1="10" y2="${H}"/>`;
+    tip.innerHTML=`${dtf(b.t)}<br>시 ${fp(b.o)} · 고 ${fp(b.h)}<br>저 ${fp(b.l)} · 종 <b>${fp(b.c)}</b>`+(BT.hasVol?`<br>거래량 ${fvol(b.v)}`:'')+(b.rsi!=null?`<br>RSI <b>${b.rsi.toFixed(1)}</b>`:'');tip.hidden=false;
     const tw=tip.offsetWidth,W=pxEl.clientWidth;let lx=X(i)+14;if(lx+tw>W)lx=X(i)-14-tw;tip.style.left=Math.max(0,lx)+'px'};
-  const pt0=10;
   svg.addEventListener('pointermove',mv);svg.addEventListener('pointerdown',mv);
   svg.addEventListener('pointerleave',()=>{tip.hidden=true;const h=svg.querySelector('.hvg');if(h)h.remove()})})();
-$('#btSide').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of document.querySelectorAll('#btSide button'))x.classList.toggle('on',x===b);btRead();if(BT.candles)btRender()});
-for(const id of ['btLev','btFee','btK','btHold'])$('#'+id).addEventListener('change',()=>{btRead();if(BT.candles)btRender()});
+new ResizeObserver(()=>btPxDraw()).observe(pxEl);
+/* ---- events ---- */
+$('#btTf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.t){const c=BT.cfg||btCfg();c[b.dataset.t]=!c[b.dataset.t];BT.cfg=c;S.inputs.bt=Object.assign({},c);writeSoon()}else BT.tf=+b.dataset.m;
+  btPxDraw()});
+$('#btPan').addEventListener('input',e=>{BT.pan=+e.target.value/1000;btPxDraw()});
+$('#btMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)btMode(b.dataset.m)});
+$('#btSide').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of document.querySelectorAll('#btSide button'))x.classList.toggle('on',x===b);btRead();if(BT.candles&&BT.mode==='single')btRender()});
+for(const id of ['btLev','btFee','btK','btHold','btRule','btRsiOn','btRsi','btVolOn','btVol'])$('#'+id).addEventListener('change',()=>{btRead();if(BT.candles&&BT.mode==='single')btRender()});
 $('#btDays').addEventListener('change',btRead);
 for(const id of ['btFrom','btTo'])$('#'+id).addEventListener('change',btRead);
-$('#btTbl').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr)return;BT.x=+tr.dataset.x;btRead();btRender()});
+$('#btTbl').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr)return;BT.x=+tr.dataset.x;btRead();BT.tlimit=100;btRender()});
+$('#btTrF').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;BT.tfilter=b.dataset.f;BT.tlimit=100;btTrades()});
+$('#btMore').onclick=()=>{BT.tlimit+=100;btTrades()};
+$('#btTr').addEventListener('click',e=>{const tr=e.target.closest('tr[data-id]');if(!tr)return;BT.sel=+tr.dataset.id;BT.selGo=true;btTrades();btPxDraw();pxEl.scrollIntoView({behavior:'smooth',block:'center'})});
+$('#btTop').addEventListener('click',e=>{const tr=e.target.closest('tr[data-i]');if(!tr||!BT.fnd)return;const o=BT.fnd.top[+tr.dataset.i].o,c=BT.cfg;
+  c.side=o.side;c.k=o.k;c.hold=o.hold;c.x=o.x;BT.x=o.x;S.inputs.bt=Object.assign({},c);writeSoon();
+  for(const b of document.querySelectorAll('#btSide button'))b.classList.toggle('on',b.dataset.v===o.side);$('#btK').value=o.k;$('#btHold').value=o.hold;
+  BT.tfilter='all';btMode('single');window.scrollTo(0,0)});
 $('#btRun').onclick=async()=>{
   const c=btRead(),k=coinKey(c.coin);$('#btErr').textContent='';
   if(!k){$('#btErr').textContent='종목을 입력해 주세요.';return}
@@ -1269,17 +1402,16 @@ $('#btRun').onclick=async()=>{
   if(c.days==='custom'){const f=Date.parse(c.from),t=Date.parse(c.to);if(!isFinite(f)||!isFinite(t)||t<f){$('#btErr').textContent='시작일과 종료일을 올바르게 골라 주세요.';return}if(t-f>365*864e5){$('#btErr').textContent='기간은 최대 1년까지예요.';return}to=Math.min(t+864e5,Date.now());from=f}
   else from=to-c.days*864e5;
   const key=sym+'|'+(c.days==='custom'?c.from+'~'+c.to:c.days);
-  if(BT.candles&&BT.key===key&&BT.src!=='CSV'){btRender();return}
-  const b=$('#btRun');b.disabled=true;
-  try{const r=await btFetch(sym,from,to,(a,n)=>{b.textContent=`불러오는 중… ${Math.min(100,Math.round(a/n*100))}%`});
-    if(r.data.length<100)throw new Error('short');btUse(r.data,r.src,key)}
-  catch(e){$('#btErr').textContent='시세를 불러오지 못했어요. 종목 이름(예: XRP)을 확인하거나, 접속이 막힌 환경이면 TradingView에서 내려받은 CSV를 불러오세요.'}
-  b.disabled=false;b.textContent='시세 불러와 실행';
+  if(BT.candles&&BT.key===key&&BT.src!=='CSV'){if(BT.mode==='single')btRender();else btFind();return}
+  const b=$('#btRun'),lab=()=>BT.mode==='single'?'시세 불러와 실행':'이득 조건 찾기';b.disabled=true;
+  try{const r=await btFetch(sym,from-300*9e5,to,(a,n)=>{b.textContent=`불러오는 중… ${Math.min(100,Math.round(a/n*100))}%`});
+    if(r.data.filter(q=>q.t>=from).length<100)throw new Error('short');b.disabled=false;b.textContent=lab();btUse(r.data,r.src,key,from)}
+  catch(e){$('#btErr').textContent='시세를 불러오지 못했어요. 종목 이름(예: XRP)을 확인하거나, 접속이 막힌 환경이면 TradingView에서 내려받은 CSV를 불러오세요.';b.disabled=false;b.textContent=lab()}
 };
 $('#btCsvB').onclick=()=>$('#btCsv').click();
 $('#btCsv').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;btRead();
-  const a=btParseCsv(await f.text());if(a.length<100){$('#btErr').textContent='CSV에서 시세를 읽지 못했어요. time, open, high, low, close 열이 있는 15분봉 파일인지 확인하세요.';return}
-  $('#btErr').textContent='';btUse(a,'CSV',f.name)};
+  const a=btParseCsv(await f.text());if(a.length<100){$('#btErr').textContent='CSV에서 시세를 읽지 못했어요. time, open, high, low, close(, volume) 열이 있는 15분봉 파일인지 확인하세요.';return}
+  $('#btErr').textContent='';btUse(a,'CSV',f.name,null)};
 
 /* ================= BOOT ================= */
 loadLocal();const localRecs=S.records.slice(),localSims=S.sims.slice();fill();applyTheme();fromHash();
