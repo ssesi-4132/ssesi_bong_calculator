@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세시봉 계산기</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#07130d">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
+<style>
+/*
+VOICE: 정확하고 차분한 트레이딩 도구. 숫자가 주인공, 나머지는 접는다.
+IDEA: 거래소 주문표 + 장부 — 계산 화면은 큰 손익 숫자 하나, 나머지는 필요할 때만 펼침.
+PICTURE: 큰 순손익 숫자 + 가격 사다리, 투자금 추이 선 + 거래별 손익 막대.
+COLOUR and TYPE: 화이트(밝은 바탕, 잉크, 초록 포인트) / 다크(#07130d 바탕, 연초록 포인트). Space Grotesk 숫자 + Pretendard 본문.
+LAYOUT: 상단 투자금 띠 → 4개 메뉴(휴대폰은 아래 고정) → 계산 / 시뮬 / 기록 / 설정 페이지.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f7f5,#07130d);--card:light-dark(#ffffff,#0c1d14);--ink:light-dark(#0b0b10,#e9f5ee);--sub:light-dark(#5b6168,#9fb5a8);
+--line:light-dark(#e3e7ea,#1d3328);--mist:light-dark(#eafaf2,#12301f);--zone:light-dark(#d3f3e3,#1c4a33);
+--g:#00a862;--gd:light-dark(#008a50,#3fd08f);--onG:light-dark(#ffffff,#07130d);--r:light-dark(#d62f32,#ff6b6e);--rm:light-dark(#fdeced,#2e1414);
+--amber:light-dark(#8a5200,#f0b04a);--amm:light-dark(#fff2dc,#3a2a0e);--blue:light-dark(#1240e0,#8aa6ff);--bm:light-dark(#e8efff,#16203a);
+--ym:light-dark(#fff6dc,#2a220b);--yl:light-dark(#e0a100,#f0b04a);
+--c1:light-dark(#008a50,#3fd08f);--c2:light-dark(#1240e0,#8aa6ff);--c3:light-dark(#b26b00,#f0b04a);--c4:light-dark(#b0239a,#f08ad8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip;padding-bottom:88px}
+.num,.big,input,select{font-family:"Space Grotesk",Pretendard,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1180px;margin:0 auto;padding:0 max(4vw,14px)}
+h1{font-size:20px;line-height:1.2;margin:0;font-weight:700}
+h2{font-size:18px;margin:0 0 10px}
+.hd{padding:14px 0 10px}
+.hd .row1{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sync{font-size:12px;color:var(--sub)}
+.dot8{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--g);margin-right:6px}
+.th{display:flex;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:3px}
+.th button{border:0;background:transparent;color:var(--sub);min-height:34px;padding:0 12px;border-radius:99px;font:600 13px Pretendard,sans-serif;cursor:pointer}
+.th button.on{background:var(--gd);color:var(--onG)}
+.cap{display:flex;justify-content:space-between;gap:12px;background:var(--mist);border-radius:16px;padding:10px 16px;margin-top:10px}
+.cap small{display:block;font-size:12px;color:var(--sub)}.cap b{font:700 clamp(20px,5vw,26px)/1.2 "Space Grotesk",sans-serif;white-space:nowrap}
+.cap div:last-child{text-align:right}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--card);border-top:1px solid var(--line);height:64px;padding-bottom:env(safe-area-inset-bottom)}
+.nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:transparent;color:var(--sub);font:500 11px Pretendard,sans-serif;cursor:pointer}
+.nav button.on{color:var(--gd);font-weight:700}
+.nav svg{width:22px;height:22px}
+.page{padding:6px 0 24px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.s{font-size:12px;color:var(--sub)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+label{display:block;font-size:13px;color:var(--sub);margin:12px 0 5px}
+label:first-child{margin-top:0}
+input,select{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:46px}
+input:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;min-height:44px;padding:0 16px;font:600 15px Pretendard,sans-serif;cursor:pointer;white-space:nowrap}
+.btn.pri{background:var(--gd);border-color:var(--gd);color:var(--onG)}.btn.red{color:var(--r)}.btn.arm{background:var(--r);border-color:var(--r);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.pos{color:var(--gd)}.neg{color:var(--r)}
+.hint{font-size:13px;color:var(--sub);margin-top:6px}
+.err{color:var(--r);font-size:13px;margin-top:6px;min-height:1em}
+.empty{color:var(--sub);text-align:center;padding:28px;border:1px dashed var(--line);border-radius:12px}
+/* calc */
+.cg{display:grid;gap:14px;grid-template-areas:"top" "in" "bot"}
+.cg .a-in{grid-area:in}.cg .a-top{grid-area:top;display:grid;gap:12px}.cg .a-bot{grid-area:bot;display:grid;gap:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:5px;background:var(--mist);padding:4px;border-radius:14px}
+.seg button{border:0;border-radius:10px;min-height:44px;font:600 16px Pretendard,sans-serif;background:transparent;color:var(--sub);cursor:pointer}
+.seg button.on[data-v=long]{background:var(--gd);color:var(--onG)}.seg button.on[data-v=short]{background:var(--r);color:#fff}
+.lev{display:grid;grid-template-columns:1fr 84px;gap:12px;align-items:center}
+input[type=range]{accent-color:var(--g);padding:0;border:0;min-height:44px;background:transparent}
+input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--g)}
+.in3{display:grid;grid-template-columns:1.2fr 1.2fr .8fr;gap:8px}
+.hero .big{font-size:clamp(46px,13vw,64px);font-weight:700;line-height:1.1;white-space:nowrap}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.chip.in{background:var(--gd);color:var(--onG)}.chip.below,.chip.above{background:var(--mist);color:var(--gd)}.chip.loss{background:var(--rm);color:var(--r)}.chip.liq{background:var(--r);color:#fff}
+.ladder{position:relative;height:70px;margin:10px 4px 0}
+.track{position:absolute;left:0;right:0;top:32px;height:6px;border-radius:3px;background:var(--line)}
+.zone{position:absolute;top:25px;height:20px;background:var(--zone);border:1px solid var(--g);border-radius:6px}
+.mk{position:absolute;top:22px;width:2px;height:26px;transform:translateX(-1px)}
+.tag{position:absolute;font-size:11px;line-height:1.25;white-space:nowrap;transform:translateX(-50%);text-align:center;font-family:"Space Grotesk",sans-serif}
+.dotx{position:absolute;top:28px;width:14px;height:14px;border-radius:50%;transform:translateX(-7px);border:3px solid var(--card);box-shadow:0 0 0 1px var(--ink)}
+.warn{background:var(--rm);color:var(--r);border:1px solid var(--r);padding:10px 14px;border-radius:12px;font-weight:600;font-size:14px}
+.guide{border-left:3px solid var(--g);padding:10px 14px}
+.guide h3{margin:0 0 2px;font-size:12px;color:var(--gd)}
+.gl{display:flex;gap:8px;align-items:baseline;font-size:14px;line-height:1.5;padding:2px 0}
+.gl b{font-size:11px;padding:1px 7px;border-radius:6px;background:var(--mist);color:var(--gd);flex:none}
+details.dt{border:1px solid var(--line);border-radius:14px;background:var(--card)}
+details.dt>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;padding:0 16px;cursor:pointer;font-size:14px;font-weight:600;list-style:none}
+details.dt>summary::-webkit-details-marker{display:none}
+details.dt>summary::after{content:"▾";color:var(--sub);font-size:12px}
+details.dt[open]>summary::after{content:"▴"}
+details.dt>summary span{font-weight:400;font-size:12px;color:var(--sub);margin-left:auto;margin-right:6px;text-align:right}
+details.dt>.in{padding:0 16px 16px}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1px solid var(--line)}
+.kv div{padding:10px 4px 8px;border-bottom:1px solid var(--line)}
+.kv small{display:block;font-size:12px;color:var(--sub)}.kv b{font:600 16px "Space Grotesk",sans-serif;white-space:nowrap}
+.tp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.tp .card{padding:12px;background:var(--mist);border-color:transparent}
+.tp .btn{width:100%;margin-top:8px}
+.save{display:grid;grid-template-columns:1fr auto;gap:10px}
+/* records */
+.k6{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.k6 div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px}
+.k6 small{display:block;font-size:12px;color:var(--sub)}.k6 b{font:700 18px "Space Grotesk",sans-serif;white-space:nowrap}
+.bar{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-bottom:10px}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pills button,.pills label{border:1px solid var(--line);background:transparent;color:var(--sub);border-radius:99px;min-height:40px;padding:0 14px;font:600 14px Pretendard,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;margin:0}
+.pills button.on,.pills label.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pills .add{color:var(--gd);border-style:dashed}
+.flow{display:none;margin-bottom:12px}.flow.open{display:block}
+.flow .f{display:grid;grid-template-columns:1fr 1fr 2fr auto;gap:10px;align-items:end}
+.list{display:grid;gap:8px}
+.it{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.it .t{font-size:12px;color:var(--sub)}.it .d{font-size:14px}.it .m{font-size:13px;color:var(--sub);overflow-wrap:anywhere}
+.it .v{font:600 17px "Space Grotesk",sans-serif;text-align:right;white-space:nowrap}
+.badge{font-size:11px;font-weight:700;padding:4px 8px;border-radius:6px;white-space:nowrap}
+.b-long{background:var(--mist);color:var(--gd)}.b-short{background:var(--rm);color:var(--r)}.b-dep{background:var(--bm);color:var(--blue)}.b-wd{background:var(--amm);color:var(--amber)}
+.del{border:0;background:transparent;color:var(--sub);min-height:40px;padding:0 8px;cursor:pointer;font-size:13px;white-space:nowrap}
+.del.arm{color:var(--r);font-weight:700}
+.pr{display:grid;grid-template-columns:64px 1fr auto;gap:8px;align-items:center;font-size:13px;padding:4px 0}
+.pr i{display:block;height:10px;border-radius:5px;background:var(--g)}.pr i.n{background:var(--r)}
+/* chart */
+.chart{position:relative;height:340px;user-select:none}
+.chart svg{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;overflow:visible}
+.chart text{fill:var(--sub);font:12px "Space Grotesk",Pretendard,sans-serif}
+.chart .gl2{stroke:var(--line);stroke-width:1}.chart .bl{stroke:var(--sub);stroke-dasharray:4 4;stroke-width:1;opacity:.7}
+.chart .ln{stroke:var(--gd);fill:none;stroke-width:2.4;stroke-linejoin:round}
+.chart .bd{fill:color-mix(in srgb,var(--g) 16%,transparent)}.chart .bdm{stroke:var(--gd);stroke-width:1;stroke-dasharray:2 3;fill:none;opacity:.7}
+.chart .bp{fill:var(--g)}.chart .bn{fill:var(--r)}.chart .hv{stroke:var(--ink);stroke-width:1;opacity:.5}
+.chart .ml{fill:var(--r);stroke:var(--card);stroke-width:1.5}.chart .md{fill:var(--blue);stroke:var(--card);stroke-width:2}.chart .mw{fill:var(--amber);stroke:var(--card);stroke-width:2}
+.chart .hd2{fill:var(--card);stroke:var(--ink);stroke-width:2}
+.chart .emp{position:absolute;inset:0;display:grid;place-items:center;color:var(--sub);text-align:center;padding:20px}
+.tip{position:absolute;top:6px;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;line-height:1.45;padding:8px 11px;border-radius:9px;white-space:nowrap;z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--sub);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+/* sim */
+.sg{display:grid;gap:14px;grid-template-areas:"res" "cond"}
+.sg .a-res{grid-area:res;display:grid;gap:12px;align-content:start}.sg .a-cond{grid-area:cond}
+.f2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 10px}
+.stp{display:grid;grid-template-columns:92px minmax(0,1fr) minmax(0,1fr) auto;gap:6px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.stp .ix{font-size:12px;color:var(--sub)}
+.stp .ops{display:flex;gap:2px}
+.stp .ops button{border:0;background:transparent;color:var(--sub);width:34px;min-height:40px;font-size:16px;cursor:pointer;border-radius:8px}
+.stp .ops button:hover{background:var(--mist)}
+.stp input,.stp select{padding:8px 10px;min-height:40px}
+.unit{position:relative}.unit span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:13px;color:var(--sub);pointer-events:none}
+.cyc{font-size:13px;color:var(--sub);margin-top:10px;overflow-wrap:anywhere}
+.risk{border-radius:16px;padding:14px 16px;border:2px solid var(--g);background:var(--mist)}
+.risk.y{border-color:var(--yl);background:var(--ym)}.risk.r{border-color:var(--r);background:var(--rm)}
+.risk h3{margin:0 0 4px;font-size:16px}.risk .lv{font-weight:700}
+.risk.g .lv{color:var(--gd)}.risk.y .lv{color:var(--amber)}.risk.r .lv{color:var(--r)}
+.rg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:10px}
+.rg h4{margin:0 0 4px;font-size:13px;color:var(--sub);font-weight:600}
+.rl{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed color-mix(in srgb,var(--sub) 35%,transparent);font-size:13px}
+.rl b{font-family:"Space Grotesk",sans-serif;white-space:nowrap}
+.tbl{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);color:var(--sub);font-weight:600;font-size:12px}
+th:first-child,td:first-child{text-align:left}
+td{font-family:"Space Grotesk",sans-serif}
+.be{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.be .k{font:600 17px "Space Grotesk",sans-serif;white-space:nowrap}.be .s{font-size:12px;color:var(--sub)}
+.be .btn{min-height:40px;padding:0 12px;font-size:14px}
+.tog{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);cursor:pointer;margin:0}
+.sw{display:inline-block;width:22px;height:0;border-top:3px solid;margin-right:6px;vertical-align:3px}
+.toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:9;font-size:14px;max-width:calc(100% - 32px)}
+.toast.show{display:flex}.toast button{background:transparent;border:1px solid currentColor;color:inherit;border-radius:8px;min-height:36px;padding:0 10px;cursor:pointer}
+.setg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.first{border:2px solid var(--g)}
+@media(min-width:861px){
+ body{padding-bottom:24px}
+ .nav{position:sticky;top:0;bottom:auto;border:0;border-bottom:1px solid var(--line);height:56px;justify-content:center;gap:6px;padding:0}
+ .nav button{flex:none;flex-direction:row;gap:8px;padding:0 22px;font-size:14px;border-radius:0;border-bottom:3px solid transparent}
+ .nav button.on{border-bottom-color:var(--gd)}
+ .toast{bottom:24px}
+ .cg{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"in top" "in bot";align-items:start}
+ .sg{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"cond res";align-items:start}
+}
+@media(max-width:600px){
+ .kv{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .flow .f{grid-template-columns:1fr 1fr}.flow .f .wide{grid-column:1/-1}
+ .it{grid-template-columns:auto minmax(0,1fr) auto}.it .del{grid-column:3}.it .m{grid-column:1/-1}
+ .chart{height:290px}.rg{grid-template-columns:minmax(0,1fr)}.f2{grid-template-columns:1fr 1fr}
+ .stp{grid-template-columns:84px minmax(0,1fr) minmax(0,1fr)}.stp .ops{grid-column:1/-1;justify-content:flex-end}
+ .setg{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:no-preference){.dotx{transition:left .25s}}
+</style>
+</head>
+<body>
+<header class="wrap hd">
+  <div class="row1">
+    <div><h1>세시봉 계산기</h1><div class="sync" id="sync"><span class="dot8"></span><span id="syncT">불러오는 중…</span></div></div>
+    <div class="th" id="themeSeg" role="group" aria-label="화면 색상"><button data-th="light">화이트</button><button data-th="dark">다크</button></div>
+  </div>
+  <div class="cap"><div><small>현재 투자금</small><b id="capV">–</b></div><div><small>이번 진입금 (1%)</small><b id="marV">–</b></div></div>
+</header>
+<nav class="nav" id="nav" aria-label="메뉴"></nav>
+
+<!-- ============ 계산 ============ -->
+<main class="wrap page" id="pCalc">
+  <section class="card first" id="firstRun" hidden>
+    <h2>시작 자본을 먼저 입력하세요</h2>
+    <p class="hint" style="margin-top:0">거래소 계정에 있는 전체 투자금(USDT)이에요. 진입금은 이 금액의 1%로 자동 계산돼요. 나중에 [설정]에서 바꿀 수 있어요.</p>
+    <div class="save"><input id="frStart" type="number" inputmode="decimal" min="0" placeholder="예: 10000"><button class="btn pri" id="frSave">시작</button></div>
+  </section>
+  <div class="cg">
+    <div class="a-top">
+      <div class="warn" id="topWarn" hidden></div>
+      <section class="card hero" aria-label="결과">
+        <div class="row"><span class="s">순손익 (수수료 포함)</span><span class="chip" id="zoneChip" hidden></span></div>
+        <div class="row" style="justify-content:flex-start;gap:10px;align-items:baseline"><span class="big num" id="net">–</span></div>
+        <div class="s" id="pcts" style="font-size:13px"></div>
+        <div class="ladder" id="ladder" aria-hidden="true"></div>
+      </section>
+      <section class="card guide" aria-label="오늘의 안내"><h3>오늘의 안내</h3><div id="guide"></div></section>
+    </div>
+    <section class="card a-in" aria-label="주문 입력">
+      <label>포지션</label>
+      <div class="seg" id="side"><button data-v="long">롱 (상승)</button><button data-v="short">숏 (하락)</button></div>
+      <label for="levN">배율</label>
+      <div class="lev"><input type="range" id="levR" min="1" max="100" step="1" aria-label="배율 슬라이더"><input type="number" id="levN" min="1" max="100" step="1" inputmode="numeric"></div>
+      <div class="in3" style="margin-top:12px">
+        <div><label for="entry" style="margin-top:0">진입 시세</label><input id="entry" type="number" inputmode="decimal" min="0" step="any" placeholder="97000"></div>
+        <div><label for="exit" style="margin-top:0">매도 시세</label><input id="exit" type="number" inputmode="decimal" min="0" step="any" placeholder="97500"></div>
+        <div><label for="fee" style="margin-top:0">수수료 %</label><input id="fee" type="number" inputmode="decimal" min="0" step="any"></div>
+      </div>
+      <div class="hint">수수료는 진입·청산 때 각각 포지션 크기(진입금 × 배율)에 매겨요.</div>
+    </section>
+    <div class="a-bot">
+      <details class="dt" id="det"><summary>상세 숫자 · 익절 카드<span id="detSum"></span></summary>
+        <div class="in">
+          <div class="kv">
+            <div><small>포지션 크기</small><b id="kN">–</b></div>
+            <div><small>코인 수량</small><b id="kQ">–</b></div>
+            <div><small>수수료 합계</small><b id="kF">–</b></div>
+            <div><small>손익분기 시세</small><b id="kBE">–</b></div>
+            <div><small>예상 청산가 (대략)</small><b id="kL">–</b></div>
+            <div><small>청산까지 거리</small><b id="kLP">–</b></div>
+          </div>
+          <h2 id="tpTitle" style="margin:14px 0 0;font-size:15px">익절 구간</h2>
+          <div class="tp">
+            <div class="card"><small class="s" id="tpLoL">0.5배 지점</small><div class="num" style="font-size:20px;font-weight:600" id="tpLoP">–</div><small class="s" id="tpLoN"></small><button class="btn" id="tpLoB">매도 시세에 적용</button></div>
+            <div class="card"><small class="s" id="tpHiL">0.7배 지점</small><div class="num" style="font-size:20px;font-weight:600" id="tpHiP">–</div><small class="s" id="tpHiN"></small><button class="btn" id="tpHiB">매도 시세에 적용</button></div>
+          </div>
+        </div>
+      </details>
+      <div class="save"><input id="memo" maxlength="120" placeholder="메모 (선택)" aria-label="메모"><button class="btn pri" id="saveT">거래 저장</button></div>
+      <div class="err" id="saveErr"></div>
+    </div>
+  </div>
+</main>
+
+<!-- ============ 시뮬 ============ -->
+<main class="wrap page" id="pSim" hidden>
+  <div class="bar" style="margin:0"><div class="pills" id="simChips"></div><button class="btn" id="cmpBtn">비교</button></div>
+  <section class="card" id="cmp" hidden>
+    <div class="bar"><h2 style="margin:0">시뮬레이션 비교</h2><button class="btn" id="cmpClose">닫기</button></div>
+    <div class="hint" style="margin:0 0 8px">2~4개를 골라 투자금 추이(시작 자본 대비 배수)를 겹쳐 봐요.</div>
+    <div class="pills" id="cmpPick"></div>
+    <div class="chart" id="cChart" style="margin-top:12px"></div>
+    <div class="legend" id="cLeg"></div>
+    <div class="tbl" style="margin-top:12px"><table><thead><tr><th>이름</th><th>최종 투자금</th><th>수익률</th><th>사이클당</th><th>최대 낙폭</th><th>위험</th></tr></thead><tbody id="cmpT"></tbody></table></div>
+  </section>
+  <div class="empty" id="simEmpty" hidden>아직 시뮬레이션이 없어요.<br><button class="btn pri" id="simNew" style="margin-top:12px">시뮬레이션 만들기</button></div>
+  <div id="simBody">
+    <div class="bar"><div style="flex:1 1 200px"><label for="sName" style="margin:0 0 4px">이름</label><input id="sName" maxlength="40"></div><div style="display:flex;gap:8px"><button class="btn" id="sDup">복제</button><button class="btn red" id="sDel">삭제</button></div></div>
+    <div class="sg">
+      <div class="a-res">
+        <section class="card" aria-label="시뮬레이션 결과">
+          <div class="s">최종 투자금</div>
+          <div class="big num" id="rFinal" style="font-size:clamp(40px,11vw,56px);font-weight:700;line-height:1.1;white-space:nowrap">–</div>
+          <div class="s" id="rSub"></div>
+          <div class="kv" style="margin-top:10px">
+            <div><small>총 수익금</small><b id="rProfit">–</b></div>
+            <div><small>수익률</small><b id="rRet">–</b></div>
+            <div><small>사이클당 수익률</small><b id="rCyc">–</b></div>
+            <div><small>최대 낙폭</small><b id="rDD">–</b></div>
+            <div><small>총 수수료</small><b id="rFee">–</b></div>
+            <div><small>익절 / 청산</small><b id="rWL">–</b></div>
+          </div>
+        </section>
+        <div class="risk" id="risk"></div>
+        <section class="card">
+          <div class="bar" style="margin-bottom:6px"><h2 style="margin:0;font-size:16px">투자금 추이</h2><label class="tog"><input type="checkbox" id="sBand"> 무작위 순서 범위 (10~90%)</label></div>
+          <div class="chart" id="sChart"></div>
+          <div class="legend"><span><i style="background:var(--gd)"></i>정해진 사이클 그대로</span><span><i style="background:color-mix(in srgb,var(--g) 30%,transparent);border-radius:2px"></i>무작위 순서 10~90% 범위</span><span><i style="background:var(--r)"></i>청산</span></div>
+        </section>
+      </div>
+      <section class="card a-cond" aria-label="시뮬레이션 조건">
+        <div class="f2">
+          <div><label for="sStart">시작 자본 (USDT)</label><input id="sStart" type="number" inputmode="decimal" min="0" step="any"></div>
+          <div><label for="sLev">배율</label><input id="sLev" type="number" inputmode="numeric" min="1" max="100" step="1"></div>
+          <div><label for="sFee">수수료 (%)</label><input id="sFee" type="number" inputmode="decimal" min="0" step="any"></div>
+        </div>
+        <button class="btn" id="sUseCap" style="margin-top:10px;width:100%">시작 자본을 현재 투자금으로</button>
+        <label style="margin-top:16px">사이클 (순서대로 진행)</label>
+        <div id="steps"></div>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn" id="addTp">+ 익절 단계</button><button class="btn" id="addLiq">+ 청산 단계</button></div>
+        <div class="cyc" id="cycTxt"></div>
+        <label for="sX" style="margin-top:16px">사이클 반복 횟수 (x)</label>
+        <input id="sX" type="number" inputmode="numeric" min="1" step="1">
+        <div class="hint" id="sXh"></div>
+      </section>
+    </div>
+    <div style="display:grid;gap:10px;margin-top:14px">
+      <details class="dt"><summary>손익분기 익절 비율</summary><div class="in"><div class="hint" style="margin:0 0 8px">사이클당 수익률이 0% 이상이 되려면 익절을 최소 몇 배에서 해야 하는지 보여줘요. 다른 조건은 그대로 두고, 0.01배 단위로 올림해요.</div><div id="beList"></div></div></details>
+      <details class="dt"><summary>목표 배수 달성 조건</summary><div class="in">
+        <div class="hint" style="margin:0 0 10px">시작 자본을 몇 배로 만들고 싶은지 넣으면, 지금 총 거래 수 안에서 익절이 몇 번 필요한지와 이익 매매 비율을 계산해요.</div>
+        <div style="display:grid;grid-template-columns:minmax(0,150px) 1fr;gap:10px;align-items:center"><div class="unit"><input id="sTarget" type="number" inputmode="decimal" min="0.01" step="0.5" aria-label="목표 배수"><span>배</span></div><div class="hint" id="goalTo" style="margin:0"></div></div>
+        <div id="goalList" style="margin-top:12px"></div></div></details>
+      <details class="dt"><summary>사이클별 결과</summary><div class="in"><div class="tbl"><table><thead><tr><th>사이클</th><th>끝날 때 투자금</th><th>이번 사이클 수익</th><th>누적 수익금</th><th>누적 수익률</th></tr></thead><tbody id="cycT"></tbody></table></div></div></details>
+    </div>
+  </div>
+</main>
+
+<!-- ============ 기록 ============ -->
+<main class="wrap page" id="pRec" hidden>
+  <div class="k6">
+    <div><small>승률</small><b id="rW">–</b></div>
+    <div><small>누적 손익</small><b id="rP">0.00</b></div>
+    <div><small>거래당 기대값</small><b id="rE">–</b></div>
+    <div><small>최대 연속 손실</small><b id="rL">–</b></div>
+    <div><small>평균 익절 비율</small><b id="rK">–</b></div>
+    <div><small>거래 수</small><b id="rT">0</b></div>
+  </div>
+  <div class="s" id="rFlow" style="margin-top:-6px"></div>
+  <details class="dt"><summary>일별 · 월별 손익</summary><div class="in">
+    <div class="pills" id="perTabs" style="margin-bottom:8px"><button data-m="day" class="on">일별</button><button data-m="month">월별</button></div>
+    <div id="perList"></div></div></details>
+  <section class="card">
+    <div class="bar"><h2 style="margin:0;font-size:16px">수익금 현황</h2>
+      <div class="pills" id="period"><button data-p="all" class="on">전체</button><button data-p="30">30일</button><button data-p="7">7일</button></div></div>
+    <div class="chart" id="mChart"></div>
+    <div class="legend"><span><i style="background:var(--gd)"></i>전체 투자금</span><span><i style="background:var(--g);border-radius:2px"></i>거래 수익</span><span><i style="background:var(--r);border-radius:2px"></i>거래 손실</span><span><i style="background:var(--blue)"></i>입금</span><span><i style="background:var(--amber)"></i>출금</span></div>
+  </section>
+  <section>
+    <div class="bar">
+      <div class="pills" id="tabs"><button data-f="all" class="on">전체</button><button data-f="trade">거래만</button><button data-f="flow">입출금만</button></div>
+      <div style="display:flex;gap:8px"><button class="btn" id="openDep">+ 입금</button><button class="btn" id="openWd">− 출금</button></div>
+    </div>
+    <div class="card flow" id="flow">
+      <h2 id="flowT">출금</h2>
+      <div class="f">
+        <div><label for="fAmt">금액 (USDT)</label><input id="fAmt" type="number" inputmode="decimal" min="0" step="any"></div>
+        <div><label for="fDate">날짜</label><input id="fDate" type="datetime-local"></div>
+        <div class="wide"><label for="fMemo">메모</label><input id="fMemo" maxlength="120" placeholder="예: 생활비 통장으로"></div>
+        <div class="wide" style="display:flex;gap:8px"><button class="btn" id="fCancel">취소</button><button class="btn pri" id="fSave">저장</button></div>
+      </div>
+      <div class="err" id="fErr"></div>
+    </div>
+    <div class="list" id="list"></div>
+  </section>
+</main>
+
+<!-- ============ 설정 ============ -->
+<main class="wrap page" id="pSet" hidden>
+  <section class="card">
+    <h2>설정</h2>
+    <div class="setg">
+      <div style="grid-column:1/-1"><label for="cStart">시작 자본 (USDT)</label><input id="cStart" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div><label for="cLo">익절 비율 최소 (× 청산%)</label><input id="cLo" type="number" inputmode="decimal" min="0.01" max="1" step="0.05"></div>
+      <div><label for="cHi">익절 비율 최대 (× 청산%)</label><input id="cHi" type="number" inputmode="decimal" min="0.01" max="1" step="0.05"></div>
+    </div>
+    <button class="btn pri" id="cSave" style="margin-top:14px;width:100%">설정 저장</button>
+    <div class="err" id="cErr"></div>
+    <label style="margin-top:14px">화면 색상</label>
+    <div class="th" id="themeSeg2" style="display:inline-flex"><button data-th="light">화이트</button><button data-th="dark">다크</button></div>
+    <p class="hint">화면 색상은 모든 기기에 같이 적용돼요. 청산가는 유지증거금을 뺀 근사치(진입가 ± 100/배율 %)예요. 실제 거래소 청산가는 이보다 조금 더 가까워요. 펀딩비는 포함하지 않아요.</p>
+  </section>
+  <section class="card" id="bkCard" hidden style="margin-top:12px">
+    <h2>백업 / 폰 바꿀 때</h2>
+    <p class="hint" style="margin-top:0">기록·시뮬레이션·설정을 파일 하나로 저장해요. 새 폰에서 앱을 열고 이 파일을 불러오면 그대로 이어져요.</p>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri" id="bkOut" style="flex:1">백업 파일 저장</button><button class="btn" id="bkIn" style="flex:1">백업 불러오기</button></div>
+    <input type="file" id="bkFile" accept=".json,application/json" hidden>
+    <div class="hint" id="bkMsg"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast"><span id="toastT"></span><button id="toastU">되돌리기</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=n=>Math.round(n*100+(n>=0?1e-6:-1e-6))/100;
+const f2=n=>r2(Number(n)).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const f6=n=>Number(n).toLocaleString('ko-KR',{minimumFractionDigits:6,maximumFractionDigits:6});
+const sg=n=>(n>0?'+':n<0?'−':'')+f2(Math.abs(n));
+const pc=n=>(n>0?'+':n<0?'−':'')+Math.abs(n*100).toFixed(2)+'%';
+const pp=n=>(n*100).toFixed(n>0&&n<0.001?2:1)+'%';
+const fk=v=>{const a=Math.abs(v),s=v<0?'−':'';return a>=1e9?s+(a/1e9).toFixed(1)+'B':a>=1e6?s+(a/1e6).toFixed(a>=1e7?1:2)+'M':a>=1e4?s+(a/1e3).toFixed(1)+'K':s+a.toFixed(a<10?2:0)};
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const uid36=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const S={settings:{start:null,tpLo:0.5,tpHi:0.7,theme:null},inputs:{side:'long',lev:100,entry:'',exit:'',fee:0.05},records:[],sims:[]};
+let stateRef=null,recCol=null,simCol=null,remote=false,filter='all',period='all',flowKind='wd',lastCalc=null,wq=Promise.resolve(),lastWritten='';
+let page='calc',activeSim=null,wantSim=null,perMode='day',cmpSel=new Set(),cmpOpen=false;
+const LS='btc-calc-v1';
+const ROOT=document.documentElement;
+
+/* ================= THEME ================= */
+function effTheme(){const a=ROOT.dataset.theme;if(a==='light'||a==='dark')return a;try{return matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}catch(e){return'light'}}
+function applyTheme(){
+  const t=S.settings.theme;if(t==='light'||t==='dark')ROOT.dataset.theme=t;
+  const e=effTheme();for(const b of document.querySelectorAll('[data-th]'))b.classList.toggle('on',b.dataset.th===e);
+}
+function setTheme(t){S.settings.theme=t;applyTheme();writeState();render()}
+for(const id of ['#themeSeg','#themeSeg2'])$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTheme(b.dataset.th)});
+
+/* ================= MATH ================= */
+function capital(){let c=Number(S.settings.start)||0;for(const r of S.records){if(r.kind==='trade')c+=r.net;else if(r.kind==='dep')c+=r.amount;else if(r.kind==='wd')c-=r.amount}return c}
+function calc(){
+  const i=S.inputs,C=capital(),M=C*0.01,L=clamp(Math.round(+i.lev||1),1,100),e=+i.entry,x=+i.exit,f=(+i.fee||0)/100,d=i.side==='short'?-1:1;
+  if(!(M>0)||!(e>0))return{M,C,L,f,ok:false};
+  const N=M*L,q=N/e,liq=e*(1-d/L),be=d>0?e*(1+f)/(1-f):e*(1-f)/(1+f);
+  const tp=k=>{const p=Math.round(e*(1+d*k/L)*1e6)/1e6;return{p,net:q*(p-e)*d-N*f-q*p*f}};
+  const lo=tp(S.settings.tpLo),hi=tp(S.settings.tpHi);
+  const r={ok:true,C,M,L,N,q,e,f,d,liq,be,lo,hi,hasX:x>0};
+  if(x>0){
+    const liqd=d>0?x<=liq:x>=liq;
+    const fees=liqd?N*f:N*f+q*x*f;
+    const net=liqd?-(M+N*f):q*(x-e)*d-fees;
+    const mv=d*(x-e)/e;
+    const zone=liqd?'liq':net<=0?'loss':mv<S.settings.tpLo/L-1e-9?'below':mv>S.settings.tpHi/L+1e-9?'above':'in';
+    Object.assign(r,{x,liqd,fees,net,roe:net/M,cp:net/C,zone});
+  }
+  return r;
+}
+const ZT={in:'익절 구간 안',below:'익절 구간 미달',above:'익절 구간 초과',loss:'손실',liq:'청산됨'};
+/* one trade, as a fraction of margin: win k×, loss = liquidation */
+const econ=(L,f,k)=>{const winM=k-2*L*f-k*f,lossM=1+L*f;return{winM,lossM,need:winM>0?lossM/winM:Infinity,p:winM>0?lossM/(winM+lossM):1}};
+const trades=()=>S.records.filter(x=>x.kind==='trade').sort((a,b)=>a.ts-b.ts);
+const tradeK=t=>(t.side==='short'?-1:1)*(t.exit-t.entry)/t.entry*t.lev;
+
+function ladder(r){
+  const el=$('#ladder');
+  if(!r.ok){el.innerHTML='';return}
+  const ps=[r.liq,r.e,r.lo.p,r.hi.p];if(r.hasX)ps.push(r.x);
+  let a=Math.min(...ps),b=Math.max(...ps);const pad=(b-a)*0.07||1;a-=pad;b+=pad;
+  const P=v=>((v-a)/(b-a)*100).toFixed(2)+'%';
+  const A=v=>{const p=(v-a)/(b-a);return p<0.2?'transform:translateX(-4px);text-align:left':p>0.8?'transform:translateX(calc(-100% + 4px));text-align:right':''};
+  const zl=Math.min(r.lo.p,r.hi.p),zr=Math.max(r.lo.p,r.hi.p),red='var(--r)';
+  let h=`<div class="track"></div><div class="zone" style="left:${P(zl)};width:calc(${P(zr)} - ${P(zl)})"></div>`;
+  h+=`<div class="mk" style="left:${P(r.liq)};background:${red}"></div><div class="tag" style="left:${P(r.liq)};top:0;color:${red};${A(r.liq)}">청산 ${f2(r.liq)}</div>`;
+  h+=`<div class="tag" style="left:${P((zl+zr)/2)};top:0;color:var(--gd);${A((zl+zr)/2)}">익절 ${f2(zl)}–${f2(zr)}</div>`;
+  h+=`<div class="mk" style="left:${P(r.e)};background:var(--ink)"></div><div class="tag" style="left:${P(r.e)};top:52px;${A(r.e)}">진입 ${f2(r.e)}</div>`;
+  if(r.hasX){const c=r.liqd||r.net<=0?red:'var(--g)';h+=`<div class="dotx" style="left:${P(r.x)};background:${c}"></div>`;
+    if(Math.abs((r.x-r.e)/(b-a))>0.4)h+=`<div class="tag" style="left:${P(r.x)};top:52px;color:${c};${A(r.x)}">매도 ${f2(r.x)}</div>`}
+  el.innerHTML=h;
+}
+
+/* ================= GUIDE / WARN ================= */
+function equityDD(){let eq=Number(S.settings.start)||0,peak=eq;for(const t of trades()){eq+=t.net;if(eq>peak)peak=eq}return peak>0?(peak-eq)/peak:0}
+function warnOf(r){
+  if(r.ok&&r.hasX&&r.liqd)return`매도 시세가 예상 청산가(${f2(r.liq)})를 넘어 청산돼요. 손실은 진입금 전액 + 수수료로 계산했어요.`;
+  if(r.ok&&r.hasX){const fr=r.d>0?(r.x-r.liq)/(r.e-r.liq):(r.liq-r.x)/(r.liq-r.e);if(fr<=0.2)return`청산 임박: 매도 시세가 청산가(${f2(r.liq)})까지 남은 거리의 ${Math.max(0,fr*100).toFixed(0)}%예요.`}
+  const T=trades();if(T.length>=2&&T[T.length-1].zone==='liq'&&T[T.length-2].zone==='liq')return'최근 거래에서 청산이 2번 연속이에요. 배율을 낮춰 보세요.';
+  const dd=equityDD();if(dd>=0.1)return`거래 손익 기준으로 고점 대비 투자금이 ${(dd*100).toFixed(1)}% 줄었어요.`;
+  return null;
+}
+function guideOf(r){
+  const st=S.settings,L=r.L,f=r.f??((+S.inputs.fee||0)/100),k=(st.tpLo+st.tpHi)/2,e=econ(L,f,k),kt=+k.toFixed(2),out=[];
+  out.push(['본전',e.winM<=0?`${L}배·수수료 ${(f*100).toFixed(2)}%에서는 ${kt}배 익절해도 수수료 때문에 손해예요`:`청산 1번 = ${kt}배 익절 ${e.need.toFixed(1)}번 필요`]);
+  const T=trades();
+  if(T.length<10)out.push(['기록',`10건부터 진단해요 (현재 ${T.length}건)`]);
+  else{
+    const wins=T.filter(t=>t.net>0),w=wins.length/T.length,kr=wins.length?wins.reduce((a,t)=>a+tradeK(t),0)/wins.length:k,er=econ(L,f,Math.max(0.01,kr)),p=er.p;
+    out.push(['기록',`승률 ${(w*100).toFixed(0)}% · 본전 승률 ${(p*100).toFixed(0)}% → ${w>=p?'이익 구간이에요':(((p-w)*100).toFixed(0)+'%p 부족해요')}`]);
+  }
+  if(r.ok)out.push(['목표',`익절 ${f2(Math.min(r.lo.p,r.hi.p))} ~ ${f2(Math.max(r.lo.p,r.hi.p))} · 청산 ${f2(r.liq)}`]);
+  if(L>=20){const L2=Math.max(1,Math.round(L/2)),e2=econ(L2,f,k);if(e.winM>0&&e2.winM>0)out.push(['배율',`${L2}배로 낮추면 본전 승률 ${(e.p*100).toFixed(1)}% → ${(e2.p*100).toFixed(1)}%`])}
+  return out.slice(0,3);
+}
+
+/* ================= RENDER: CALC ================= */
+function renderHeader(){
+  const C=capital(),has=S.settings.start!==null&&S.settings.start!=='';
+  $('#capV').textContent=has?f2(C)+' USDT':'–';$('#marV').textContent=has?f2(C*0.01)+' USDT':'–';
+  return has;
+}
+const ICON={calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>',sim:'<path d="M3 17l5-6 4 4 8-9"/><path d="M14 6h6v6"/>',rec:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
+function renderNav(){
+  const L=[['calc','계산'],['sim','시뮬'],['rec','기록'],['set','설정']];
+  $('#nav').innerHTML=L.map(([k,t])=>`<button data-p="${k}" class="${page===k?'on':''}"${page===k?' aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>${t}</button>`).join('');
+}
+$('#nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.p)});
+
+function render(){
+  const has=renderHeader();renderNav();applyTheme();
+  $('#pCalc').hidden=page!=='calc';$('#pSim').hidden=page!=='sim';$('#pRec').hidden=page!=='rec';$('#pSet').hidden=page!=='set';
+  if(page==='calc')renderCalc(has);else if(page==='sim')renderSim();else if(page==='rec')renderRec();
+}
+function renderCalc(has){
+  const r=calc();lastCalc=r;
+  $('#firstRun').hidden=has;
+  const net=$('#net'),chip=$('#zoneChip');
+  if(r.ok&&r.hasX){
+    net.textContent=sg(r.net);net.className='big num '+(r.net>0?'pos':r.net<0?'neg':'');
+    chip.hidden=false;chip.className='chip '+r.zone;chip.textContent=ZT[r.zone];
+    $('#pcts').innerHTML=`진입금 대비 <b class="num ${r.net>=0?'pos':'neg'}">${pc(r.roe)}</b> · 전체 투자금 대비 <b class="num ${r.net>=0?'pos':'neg'}">${pc(r.cp)}</b> · USDT`;
+    $('#kF').textContent=f2(r.fees);
+  }else{
+    net.textContent='–';net.className='big num';chip.hidden=true;
+    $('#pcts').textContent=!has?'시작 자본을 입력하면 진입금이 정해져요.':!r.ok?'진입 시세를 입력하세요.':'매도 시세를 입력하세요.';
+    $('#kF').textContent=r.ok?f2(r.N*r.f*2):'–';
+  }
+  const w=warnOf(r);$('#topWarn').hidden=!w;if(w)$('#topWarn').textContent=w;
+  $('#kN').textContent=r.ok?f2(r.N):'–';
+  $('#kQ').textContent=r.ok?f6(r.q)+' BTC':'–';
+  $('#kBE').textContent=r.ok?f2(r.be):'–';
+  $('#kL').textContent=r.ok?f2(r.liq):'–';
+  $('#kLP').textContent=(100/r.L).toFixed(2)+'%';
+  $('#detSum').textContent=r.ok?`포지션 ${f2(r.N)} · 손익분기 ${f2(r.be)}`:'';
+  const st=S.settings,lp=100/r.L;
+  $('#tpTitle').textContent=`익절 구간 · 청산%의 ${st.tpLo}~${st.tpHi}배`;
+  for(const [k,o] of [['Lo',r.lo],['Hi',r.hi]]){
+    if(!o){for(const s of['L','P','N'])$('#tp'+k+s).textContent='–';$('#tp'+k+'B').disabled=true;continue}
+    $('#tp'+k+'L').textContent=`${st['tp'+k]}배 지점 (${(lp*st['tp'+k]).toFixed(2)}% 이동)`;
+    $('#tp'+k+'P').textContent=f2(o.p);
+    $('#tp'+k+'N').textContent=`순수익 ${sg(o.net)} USDT (수수료 ${f2(r.N*r.f+r.q*o.p*r.f)})`;
+    $('#tp'+k+'B').disabled=false;
+  }
+  $('#saveT').disabled=!(r.ok&&r.hasX);
+  $('#guide').innerHTML=guideOf(r).map(([t,x])=>`<div class="gl"><b>${esc(t)}</b><span>${esc(x)}</span></div>`).join('');
+  ladder(r);
+}
+
+/* ================= RENDER: RECORDS ================= */
+function renderRec(){
+  const T=trades(),win=T.filter(x=>x.net>0),pnl=T.reduce((a,x)=>a+x.net,0);
+  const sum=k=>S.records.filter(x=>x.kind===k).reduce((a,x)=>a+x.amount,0);
+  let streak=0,ms=0;for(const t of T){if(t.net<0){streak++;ms=Math.max(ms,streak)}else streak=0}
+  const kw=win.length?win.reduce((a,t)=>a+tradeK(t),0)/win.length:null;
+  $('#rT').textContent=T.length;$('#rW').textContent=T.length?(win.length/T.length*100).toFixed(1)+'%':'–';
+  $('#rP').textContent=sg(pnl);$('#rP').className=pnl>0?'pos':pnl<0?'neg':'';
+  $('#rE').textContent=T.length?sg(pnl/T.length):'–';$('#rE').className=T.length?(pnl>0?'pos':pnl<0?'neg':''):'';
+  $('#rL').textContent=T.length?ms+'회':'–';$('#rK').textContent=kw==null?'–':kw.toFixed(2)+'배';
+  $('#rFlow').textContent=`총 입금 ${f2(sum('dep'))} USDT · 총 출금 ${f2(sum('wd'))} USDT (승률·손익은 거래만 계산해요)`;
+  renderPer(T);renderList();mainChart();
+}
+function renderPer(T){
+  const m=new Map();
+  for(const t of T){const d=new Date(t.ts),k=perMode==='day'?d.toLocaleDateString('ko-KR',{month:'2-digit',day:'2-digit'}):d.toLocaleDateString('ko-KR',{year:'2-digit',month:'2-digit'});m.set(k,(m.get(k)||0)+t.net)}
+  const rows=[...m.entries()].reverse().slice(0,perMode==='day'?14:12);
+  if(!rows.length){$('#perList').innerHTML='<div class="hint">저장한 거래가 없어요.</div>';return}
+  const mx=Math.max(...rows.map(r=>Math.abs(r[1])))||1;
+  $('#perList').innerHTML=rows.map(([k,v])=>`<div class="pr"><span class="num s">${esc(k)}</span><span><i class="${v<0?'n':''}" style="width:${Math.max(2,Math.abs(v)/mx*100)}%"></i></span><b class="num ${v>0?'pos':v<0?'neg':''}">${sg(v)}</b></div>`).join('');
+}
+$('#perTabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;perMode=b.dataset.m;for(const x of document.querySelectorAll('#perTabs button'))x.classList.toggle('on',x===b);renderPer(trades())});
+
+function renderList(){
+  const rows=S.records.filter(x=>filter==='all'||(filter==='trade'?x.kind==='trade':x.kind!=='trade')).sort((a,b)=>b.ts-a.ts);
+  if(!rows.length){$('#list').innerHTML=`<div class="empty">${S.records.length?'이 필터에 해당하는 기록이 없어요.':'아직 기록이 없어요. [계산]에서 “거래 저장”을 누르거나 입출금을 추가하세요.'}</div>`;return}
+  $('#list').innerHTML=rows.map(x=>{
+    const dt=new Date(x.ts).toLocaleString('ko-KR',{year:'2-digit',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+    if(x.kind==='trade'){
+      return `<div class="it"><span class="badge b-${x.side==='short'?'short':'long'}">${x.side==='short'?'숏':'롱'} ${esc(x.lev)}×</span>
+      <div><div class="d num">${f2(x.entry)} → ${f2(x.exit)}</div><div class="t">${esc(dt)} · 진입금 ${f2(x.margin)} · 수수료 ${f2(x.fee)} · ${esc(ZT[x.zone]||'')}</div></div>
+      <div class="v ${x.net>0?'pos':x.net<0?'neg':''}">${sg(x.net)}<div class="t">${pc(x.roe)}</div></div>
+      <button class="del" data-id="${esc(x.id)}">삭제</button>${x.memo?`<div class="m">${esc(x.memo)}</div>`:''}</div>`;
+    }
+    const dep=x.kind==='dep';
+    return `<div class="it"><span class="badge ${dep?'b-dep':'b-wd'}">${dep?'입금':'출금'}</span>
+      <div><div class="t">${esc(dt)}</div></div>
+      <div class="v">${dep?'+':'−'}${f2(x.amount)}</div>
+      <button class="del" data-id="${esc(x.id)}">삭제</button>${x.memo?`<div class="m">${esc(x.memo)}</div>`:''}</div>`;
+  }).join('');
+}
+
+/* ================= CHART ================= */
+const charts={};
+function mkChart(id){
+  const el=$('#'+id);el.innerHTML='<svg></svg><div class="tip" hidden></div><div class="emp" hidden></div>';
+  const ch={el,svg:el.children[0],tip:el.children[1],emp:el.children[2],d:null,g:null};
+  const chartObserver=new ResizeObserver(()=>drawChart(ch));chartObserver.observe(el);
+  const mv=e=>hover(ch,e);
+  ch.svg.addEventListener('pointermove',mv);ch.svg.addEventListener('pointerdown',mv);
+  ch.svg.addEventListener('pointerleave',()=>{ch.tip.hidden=true;const h=ch.svg.querySelector('.hvg');if(h)h.remove()});
+  charts[id]=ch;return ch;
+}
+function nice(a,b,n){
+  if(a===b){a-=Math.abs(a)*0.1||1;b+=Math.abs(b)*0.1||1}
+  const raw=(b-a)/n,mag=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(m=>m*mag).find(s=>s>=raw);
+  const lo=Math.floor(a/st)*st,hi=Math.ceil(b/st)*st,t=[];for(let v=lo;v<=hi+st/2;v+=st)t.push(+v.toFixed(10));return{lo,hi,t};
+}
+function setChart(id,d){const ch=charts[id]||mkChart(id);ch.d=d;drawChart(ch)}
+function drawChart(ch){
+  const d=ch.d,W=ch.el.clientWidth,H=ch.el.clientHeight;
+  if(!W)return;
+  if(!d||d.v.length<2){ch.svg.innerHTML='';ch.emp.hidden=false;ch.emp.textContent=d?.empty||'데이터가 없어요.';ch.g=null;return}
+  ch.emp.hidden=true;ch.emp.textContent='';
+  const n=d.v.length,narrow=W<520,pl=narrow?44:58,pr=12,pt=14,hasB=!!d.bars;
+  const lineB=hasB?Math.round(H*0.66):H-26,barT=lineB+22,barB=H-24,pw=W-pl-pr;
+  const X=i=>pl+(n>1?i/(n-1):0)*pw;
+  let mn=Infinity,mx=-Infinity;for(const v of d.v){if(v<mn)mn=v;if(v>mx)mx=v}
+  if(d.base!=null){mn=Math.min(mn,d.base);mx=Math.max(mx,d.base)}
+  if(d.band){for(let j=0;j<d.band.x.length;j++){mn=Math.min(mn,d.band.lo[j]);mx=Math.max(mx,d.band.hi[j])}}
+  const yt=nice(mn,mx,narrow?4:5),Y=v=>pt+(1-(v-yt.lo)/(yt.hi-yt.lo))*(lineB-pt);
+  let s=`<defs><linearGradient id="ga${ch.el.id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--g);stop-opacity:.28"/><stop offset="1" style="stop-color:var(--g);stop-opacity:0"/></linearGradient></defs>`;
+  for(const t of yt.t){const y=Y(t);s+=`<line class="gl2" x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}"/><text x="${pl-8}" y="${y+4}" text-anchor="end">${fk(t)}</text>`}
+  if(d.band){
+    const bx=d.band.x;let up='',dn='',md='';
+    for(let j=0;j<bx.length;j++){up+=(j?'L':'M')+X(bx[j]).toFixed(1)+','+Y(d.band.hi[j]).toFixed(1);md+=(j?'L':'M')+X(bx[j]).toFixed(1)+','+Y(d.band.md[j]).toFixed(1)}
+    for(let j=bx.length-1;j>=0;j--)dn+='L'+X(bx[j]).toFixed(1)+','+Y(d.band.lo[j]).toFixed(1);
+    s+=`<path class="bd" d="${up+dn}Z"/><path class="bdm" d="${md}"/>`;
+  }
+  if(d.base!=null){const y=Y(d.base);s+=`<line class="bl" x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}"/>`;if(!narrow)s+=`<text x="${W-pr}" y="${y-6}" text-anchor="end">${esc(d.baseLabel||'시작')}</text>`}
+  let p='';const per=n/(pw*1.5);
+  if(per<=1){for(let i=0;i<n;i++)p+=(i?'L':'M')+X(i).toFixed(1)+','+Y(d.v[i]).toFixed(1)}
+  else{const B=Math.ceil(pw*1.5);for(let b=0;b<B;b++){const a0=Math.floor(b*n/B),a1=Math.max(a0+1,Math.floor((b+1)*n/B));let lo=Infinity,hi=-Infinity,li=a0,hj=a0;for(let i=a0;i<a1&&i<n;i++){if(d.v[i]<lo){lo=d.v[i];li=i}if(d.v[i]>hi){hi=d.v[i];hj=i}}
+    const pts=li<hj?[[li,lo],[hj,hi]]:[[hj,hi],[li,lo]];for(const [i,v] of pts)p+=(p?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1)}}
+  s+=`<path d="${p}L${X(n-1).toFixed(1)},${lineB}L${pl},${lineB}Z" style="fill:url(#ga${ch.el.id})"/><path class="ln" d="${p}"/>`;
+  if(d.marks&&d.marks.length<=400)for(const m of d.marks)s+=`<circle class="${m.c}" cx="${X(m.i).toFixed(1)}" cy="${Y(d.v[m.i]).toFixed(1)}" r="${m.c==='ml'?(n>150?2.5:3.5):5}"/>`;
+  if(hasB){
+    const slots=Math.max(1,Math.floor(pw/3)),bk=Math.ceil(n/slots),bw=Math.max(1,Math.min(14,pw/Math.ceil(n/bk)*0.7)),bs=[];
+    for(let a0=0;a0<n;a0+=bk){let v=0,has=false;for(let i=a0;i<a0+bk&&i<n;i++)if(d.bars[i]!=null){v+=d.bars[i];has=true}if(has&&v!==0)bs.push([a0,v])}
+    let bm=0;for(const b of bs)bm=Math.max(bm,Math.abs(b[1]));bm=bm||1;
+    const mid=(barT+barB)/2,hh=(barB-barT)/2;
+    s+=`<line class="gl2" x1="${pl}" x2="${W-pr}" y1="${mid}" y2="${mid}"/><text x="${pl-8}" y="${barT+8}" text-anchor="end">${fk(bm)}</text><text x="${pl-8}" y="${barB}" text-anchor="end">${fk(-bm)}</text>`;
+    if(bk>1&&!narrow)s+=`<text x="${W-pr}" y="${barT-6}" text-anchor="end">막대 1개 = 거래 ${bk}번 합계</text>`;
+    for(const [a0,v] of bs){const cx=X(Math.min(n-1,a0+(bk-1)/2)),h=Math.max(1,Math.abs(v)/bm*hh);
+      s+=`<rect class="${v>0?'bp':'bn'}" x="${(cx-bw/2).toFixed(1)}" y="${(v>0?mid-h:mid).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="1"/>`}
+  }
+  const xt=narrow?[0,n-1]:[0,Math.round((n-1)/2),n-1];
+  for(const i of xt)s+=`<text x="${X(i)}" y="${H-6}" text-anchor="${i===0?'start':i===n-1?'end':'middle'}">${esc(d.xl(i))}</text>`;
+  ch.svg.innerHTML=s;ch.g={X,Y,pl,pw,n,lineB,H};
+}
+function hover(ch,e){
+  if(!ch.g||!ch.d)return;const r=ch.svg.getBoundingClientRect(),x=e.clientX-r.left,{pl,pw,n,X,Y,H}=ch.g;
+  const i=clamp(Math.round((x-pl)/pw*(n-1)),0,n-1);
+  let h=ch.svg.querySelector('.hvg');if(!h){h=document.createElementNS('http://www.w3.org/2000/svg','g');h.setAttribute('class','hvg');ch.svg.appendChild(h)}
+  h.innerHTML=`<line class="hv" x1="${X(i)}" x2="${X(i)}" y1="10" y2="${H-22}"/><circle class="hd2" cx="${X(i)}" cy="${Y(ch.d.v[i])}" r="5"/>`;
+  ch.tip.innerHTML=ch.d.tip(i);ch.tip.hidden=false;
+  const tw=ch.tip.offsetWidth,W=ch.el.clientWidth;let lx=X(i)+14;if(lx+tw>W)lx=X(i)-14-tw;ch.tip.style.left=Math.max(0,lx)+'px';
+}
+function mainChart(){
+  const start=Number(S.settings.start);
+  if(!(start>0)){setChart('mChart',{v:[],empty:'시작 자본을 입력하면 그래프가 그려져요.'});return}
+  const recs=S.records.slice().sort((a,b)=>a.ts-b.ts);let C=start;const all=[];
+  for(const r of recs){const before=C;if(r.kind==='trade')C+=r.net;else if(r.kind==='dep')C+=r.amount;else C-=r.amount;all.push({r,before,C})}
+  const cut=period==='all'?-Infinity:Date.now()-(+period)*864e5;
+  const sel=all.filter(a=>a.r.ts>=cut);
+  if(!sel.length){setChart('mChart',{v:[],empty:period==='all'?'거래를 저장하면 투자금 추이가 그려져요.':'이 기간에 기록이 없어요.'});return}
+  const first=sel[0].before,pts=[{C:first,r:null}].concat(sel.map(a=>({C:a.C,r:a.r})));
+  const dt=ts=>new Date(ts).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+  setChart('mChart',{v:pts.map(p=>p.C),base:first,baseLabel:period==='all'?'시작 자본':'기간 시작',
+    bars:pts.map(p=>p.r&&p.r.kind==='trade'?p.r.net:null),
+    marks:pts.map((p,i)=>p.r&&p.r.kind!=='trade'?{i,c:p.r.kind==='dep'?'md':'mw'}:null).filter(Boolean),
+    xl:i=>i===0?(period==='all'?'시작':'기간 시작'):'#'+i,
+    tip:i=>{const p=pts[i];if(!p.r)return `${period==='all'?'시작 자본':'기간 시작'}<br><b>${f2(p.C)} USDT</b>`;
+      const r=p.r,k=r.kind==='trade'?`${r.side==='short'?'숏':'롱'} ${esc(r.lev)}× · <b>${sg(r.net)}</b>`:r.kind==='dep'?`입금 <b>+${f2(r.amount)}</b>`:`출금 <b>−${f2(r.amount)}</b>`;
+      return `${esc(dt(r.ts))}<br>${k}<br>투자금 <b>${f2(p.C)}</b>${r.memo?'<br>'+esc(r.memo):''}`}});
+}
+
+/* ================= SIM ENGINE ================= */
+const MAXT=5000,RUNS=1000,SAMP=160;
+const simDef=()=>({name:'',start:Math.round((capital()||10000)*100)/100,lev:100,fee:0.05,x:10,band:true,target:2,created:Date.now(),
+  steps:[{t:'tp',k:0.7,n:2},{t:'liq',n:1},{t:'tp',k:0.5,n:2},{t:'liq',n:1}]});
+function seqOf(sim){const o=[];for(const s of sim.steps||[]){const n=clamp(Math.round(+s.n||0),0,500);for(let j=0;j<n;j++)o.push(s.t==='liq'?-1:Math.max(0,+s.k||0))}return o}
+function params(sim){return{L:clamp(Math.round(+sim.lev||1),1,100),f:Math.max(0,+sim.fee||0)/100,start:+sim.start||0}}
+function tradeNet(C,k,L,f){const M=C*0.01,N=M*L;if(k<0)return[-(M+N*f),N*f];const mv=k/L,fee=N*f+N*(1+mv)*f;return[N*mv-fee,fee]}
+function maxX(one){return Math.max(1,Math.floor(MAXT/Math.max(1,one.length)))}
+function runSim(sim){
+  const one=seqOf(sim),{L,f,start}=params(sim);if(!one.length||!(start>0))return null;
+  const xr=Math.max(1,Math.round(+sim.x||1)),x=Math.min(xr,maxX(one)),T=one.length*x;
+  const cap=new Float64Array(T+1),pnl=new Float64Array(T),kind=new Float64Array(T);cap[0]=start;
+  let C=start,peak=C,mdd=0,fees=0,w=0,l=0,t=0;const cyc=[];
+  for(let c=0;c<x;c++){const c0=C;for(const k of one){const [net,fee]=tradeNet(C,k,L,f);C+=net;fees+=fee;pnl[t]=net;kind[t]=k;k<0?l++:w++;cap[++t]=C;if(C>peak)peak=C;mdd=Math.max(mdd,1-C/peak)}cyc.push({C,d:C-c0})}
+  return{one,L,f,start,x,xr,T,cap,pnl,kind,final:C,fees,w,l,mdd,cyc,cycRet:cyc[0].C/start-1};
+}
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function monteCarlo(res){
+  const {one,L,f,start,T}=res,arr=new Float64Array(T);for(let i=0;i<T;i++)arr[i]=one[i%one.length];
+  const ns=Math.min(SAMP,T+1),sx=[];for(let j=0;j<ns;j++)sx.push(Math.round(j*T/(ns-1)));
+  const paths=new Float64Array(RUNS*ns),rand=rng(20261205);let below=0,d30=0,d50=0,s3=0;
+  for(let r=0;r<RUNS;r++){
+    for(let i=T-1;i>0;i--){const j=Math.floor(rand()*(i+1)),t=arr[i];arr[i]=arr[j];arr[j]=t}
+    let C=start,peak=C,mdd=0,st=0,ms=0,si=0,mn=C;if(sx[0]===0)paths[r*ns+si++]=C;
+    for(let t=0;t<T;t++){const k=arr[t],M=C*0.01,N=M*L;
+      if(k<0){C-=M+N*f;st++;if(st>ms)ms=st}else{const mv=k/L;C+=N*mv-N*f-N*(1+mv)*f;st=0}
+      if(C>peak)peak=C;else{const dd=1-C/peak;if(dd>mdd)mdd=dd}
+      if(C<mn)mn=C;
+      while(si<ns&&sx[si]===t+1)paths[r*ns+si++]=C}
+    if(mn<start*0.9)below++;if(mdd>=0.3)d30++;if(mdd>=0.5)d50++;if(ms>=3)s3++;
+  }
+  const lo=[],md=[],hi=[],col=new Float64Array(RUNS);
+  for(let j=0;j<ns;j++){for(let r=0;r<RUNS;r++)col[r]=paths[r*ns+j];col.sort();lo.push(col[Math.floor(RUNS*0.1)]);md.push(col[Math.floor(RUNS*0.5)]);hi.push(col[Math.floor(RUNS*0.9)])}
+  return{below:below/RUNS,d30:d30/RUNS,d50:d50/RUNS,s3:s3/RUNS,band:{x:sx,lo,md,hi}};
+}
+const mcCache=new Map();let mcTimer;
+const sigOf=sim=>JSON.stringify([sim.start,sim.lev,sim.fee,sim.x,sim.steps]);
+function getMC(sim,res){const k=sigOf(sim);let m=mcCache.get(k);if(!m){m=monteCarlo(res);mcCache.set(k,m);if(mcCache.size>20)mcCache.delete(mcCache.keys().next().value)}return m}
+function riskLevel(res,mc){if(res.cycRet<=0||(mc&&(mc.below>0.3||mc.d50>0.1)))return'r';if(mc&&(mc.below>0.05||mc.d30>0.2||mc.s3>0.5))return'y';return'g'}
+const LV={g:'낮음',y:'주의',r:'높음'};
+
+/* ================= SIM UI ================= */
+const curSim=()=>S.sims.find(s=>s.id===activeSim);
+const simName=(s,i)=>s.name||'시뮬 '+(i+1);
+function renderChips(){
+  $('#simChips').innerHTML=S.sims.map((s,i)=>`<button data-id="${esc(s.id)}" class="${s.id===activeSim?'on':''}">${esc(simName(s,i))}</button>`).join('')+`<button class="add" id="addSim">+ 추가</button>`;
+  $('#cmpBtn').hidden=S.sims.length<2;
+}
+function addSim(){const s={id:uid36(),...simDef()};S.sims.push(s);writeSim(s);go(s.id)}
+$('#simChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='addSim')addSim();else go(b.dataset.id)});
+$('#simNew').onclick=addSim;
+
+function fillSim(){
+  const s=curSim();if(!s)return;const i=S.sims.indexOf(s);
+  $('#sName').value=s.name||'';$('#sName').placeholder='시뮬 '+(i+1);
+  $('#sStart').value=s.start;$('#sLev').value=s.lev;$('#sFee').value=s.fee;$('#sX').value=s.x;$('#sTarget').value=s.target||2;$('#sBand').checked=s.band!==false;
+  renderSteps();
+}
+function renderSteps(){
+  const s=curSim();if(!s)return;
+  $('#steps').innerHTML=s.steps.map((st,i)=>`<div class="stp" data-i="${i}">
+    <select data-f="t" aria-label="단계 ${i+1} 종류"><option value="tp"${st.t==='tp'?' selected':''}>익절</option><option value="liq"${st.t==='liq'?' selected':''}>청산</option></select>
+    ${st.t==='tp'?`<div class="unit"><input data-f="k" type="number" inputmode="decimal" min="0.01" step="0.05" value="${esc(st.k)}" aria-label="익절 배율"><span>배</span></div>`:`<div class="ix">진입금 전액 손실</div>`}
+    <div class="unit"><input data-f="n" type="number" inputmode="numeric" min="1" step="1" value="${esc(st.n)}" aria-label="횟수"><span>번</span></div>
+    <div class="ops"><button data-op="up" aria-label="위로">↑</button><button data-op="down" aria-label="아래로">↓</button><button data-op="rm" aria-label="삭제">✕</button></div></div>`).join('')||'<div class="empty">단계를 추가하세요.</div>';
+}
+function renderSim(){
+  renderChips();
+  const s=curSim();
+  $('#simEmpty').hidden=!!s;$('#simBody').hidden=!s;
+  if(cmpOpen)renderCmp();else $('#cmp').hidden=true;
+  if(!s)return;
+  const one=seqOf(s),res=runSim(s);
+  $('#cycTxt').textContent=s.steps.length?'한 사이클: '+s.steps.map(st=>st.t==='liq'?`청산 ×${st.n}`:`익절 ${st.k}배 ×${st.n}`).join(' → ')+` (거래 ${one.length}번)`:'';
+  const mx=maxX(one);
+  $('#sXh').textContent=one.length?`총 거래 ${(one.length*Math.min(Math.max(1,Math.round(+s.x||1)),mx)).toLocaleString()}번`+((+s.x>mx)?` · 최대 ${MAXT.toLocaleString()}거래까지만 계산해서 x를 ${mx}로 줄였어요.`:''):'';
+  if(!res){
+    for(const id of ['rProfit','rRet','rFee','rWL','rDD','rCyc'])$('#'+id).textContent='–';
+    $('#rFinal').textContent='–';$('#rFinal').className='big num';$('#rSub').textContent=!(+s.start>0)?'시작 자본을 입력하세요.':'사이클에 단계를 추가하세요.';
+    $('#risk').className='risk';$('#risk').innerHTML='<h3>위험 확률</h3><p class="hint">조건을 입력하면 계산해요.</p>';
+    $('#cycT').innerHTML='';$('#goalList').innerHTML='';$('#goalTo').textContent='';$('#beList').innerHTML='<div class="hint">조건을 입력하면 계산해요.</div>';setChart('sChart',{v:[],empty:'조건을 입력하면 그래프가 그려져요.'});return;
+  }
+  const pr=res.final-res.start,ret=res.final/res.start-1;
+  $('#rFinal').textContent=f2(res.final);$('#rFinal').className='big num '+(pr>0?'pos':pr<0?'neg':'');
+  $('#rFinal').style.cssText='font-size:clamp(40px,11vw,56px);font-weight:700;line-height:1.1;white-space:nowrap';
+  $('#rSub').textContent=`USDT · 시작 ${f2(res.start)} · ${res.x}사이클 · 거래 ${res.T.toLocaleString()}번 · ${res.L}배`;
+  $('#rProfit').textContent=sg(pr);$('#rProfit').className=pr>0?'pos':pr<0?'neg':'';
+  $('#rRet').textContent=pc(ret);$('#rFee').textContent=f2(res.fees);
+  $('#rWL').textContent=`${res.w.toLocaleString()} / ${res.l.toLocaleString()}`;$('#rDD').textContent=pp(res.mdd);
+  $('#rCyc').textContent=pc(res.cycRet);$('#rCyc').className=res.cycRet>0?'pos':res.cycRet<0?'neg':'';
+  $('#cycT').innerHTML=res.cyc.map((c,i)=>`<tr><td>${i+1}</td><td>${f2(c.C)}</td><td class="${c.d>0?'pos':c.d<0?'neg':''}">${sg(c.d)}</td><td>${sg(c.C-res.start)}</td><td>${pc(c.C/res.start-1)}</td></tr>`).join('');
+  renderBE(s,res);renderGoal(s,res);
+  const sig=sigOf(s),mc=mcCache.get(sig);
+  renderRisk(res,mc);simChart(s,res,mc);
+  if(!mc){clearTimeout(mcTimer);mcTimer=setTimeout(()=>{const m=getMC(s,res);if(curSim()===s&&sigOf(s)===sig){renderRisk(res,m);simChart(s,res,m)}},250)}
+}
+function renderRisk(res,mc){
+  const {L,f}=res,wins=res.one.filter(k=>k>=0),liqs=res.one.length-wins.length;
+  const avgK=wins.length?wins.reduce((a,b)=>a+b,0)/wins.length:0,winM=avgK-2*L*f-avgK*f,lossM=1+L*f;
+  const need=winM>0?lossM/winM:Infinity,have=liqs?wins.length/liqs:Infinity;
+  const lv=riskLevel(res,mc);
+  const row=(a,b)=>`<div class="rl"><span>${a}</span><b>${b}</b></div>`;
+  $('#risk').className='risk '+lv;
+  $('#risk').innerHTML=`<h3>위험 확률 · <span class="lv">${LV[lv]}</span></h3>
+    <div class="hint" style="margin:0">${res.cycRet<=0?'이 사이클은 돌수록 투자금이 줄어요.':lv==='g'?'정해진 순서든 섞인 순서든 크게 무너질 가능성이 낮아요.':lv==='y'?'순서가 나쁘게 오면 꽤 깊게 빠질 수 있어요.':'순서가 어긋나면 손실로 끝날 가능성이 커요.'}</div>
+    <div class="rg">
+      <div><h4>① 이 사이클 그대로</h4>
+        ${row('사이클 1회 수익률',pc(res.cycRet))}${row('최대 낙폭',pp(res.mdd))}
+        ${row('청산 1번 손실','진입금의 '+(lossM*100).toFixed(1)+'%')}
+        ${row('익절 1번 수익 (평균 '+avgK.toFixed(2)+'배)',wins.length?'진입금의 '+(winM*100).toFixed(1)+'%':'–')}
+        ${row('청산 1번을 메우려면',need===Infinity?'메울 수 없음':'익절 '+need.toFixed(2)+'번')}
+        ${row('이 사이클은 청산 1번당',have===Infinity?'청산 없음':'익절 '+have.toFixed(2)+'번')}
+      </div>
+      <div><h4>② 순서를 무작위로 섞은 ${RUNS.toLocaleString()}회</h4>
+        ${mc?row('도중에 시작 자본의 −10% 아래로',pp(mc.below))+row('고점 대비 30% 이상 하락',pp(mc.d30))+row('고점 대비 50% 이상 하락',pp(mc.d50))+row('청산 3번 이상 연속',pp(mc.s3))+row('도중 최저점 (하위 10% 경로)',f2(Math.min(...mc.band.lo))):'<div class="hint">계산 중…</div>'}
+      </div>
+    </div>
+    <div class="hint" style="margin-top:10px">②는 같은 익절:청산 비율(승률 ${(wins.length/res.one.length*100).toFixed(1)}%)을 유지한 채 순서만 섞은 결과예요. 매 거래가 투자금의 일정 비율이라 최종 투자금은 순서와 상관없이 같고, 순서는 도중의 낙폭과 연속 청산에만 영향을 줘요. 실제 승률을 보장하지 않아요.</div>`;
+}
+function cycFactor(steps,L,f,ov){
+  let p=1;steps.forEach((st,i)=>{const n=clamp(Math.round(+st.n||0),0,500);if(!n)return;
+    if(st.t==='liq')p*=(1-0.01*(1+L*f))**n;else{const k=ov&&ov(i)!=null?ov(i):Math.max(0,+st.k||0);p*=(1+0.01*(k-L*f-(1+k/L)*L*f))**n}});
+  return p;
+}
+function solveK(fn){if(fn(0)>=1)return 0;if(fn(10)<1)return null;let a=0,b=10;for(let i=0;i<60;i++){const m=(a+b)/2;fn(m)<1?a=m:b=m}return Math.ceil(b*100-1e-6)/100}
+function renderBE(s,res){
+  const {L,f}=res,tps=s.steps.map((st,i)=>({st,i})).filter(o=>o.st.t==='tp'&&(+o.st.n||0)>0);
+  if(!tps.length){$('#beList').innerHTML='<div class="hint">사이클에 익절 단계가 없어요.</div>';return}
+  const cur=cycFactor(s.steps,L,f)-1,fmtK=k=>k==null?'불가능':k+'배';
+  const all=solveK(k=>cycFactor(s.steps,L,f,i=>s.steps[i].t==='tp'?k:null));
+  let h=`<div class="be" style="border-top:0;padding-top:0"><div><div class="s">지금 사이클당 수익률</div></div><div class="k ${cur>0?'pos':cur<0?'neg':''}">${pc(cur)}</div><div></div></div>`;
+  h+=`<div class="be"><div>익절 단계 모두 같은 비율로<div class="s">${tps.length}개 단계를 한 값으로 맞출 때</div></div><div class="k">${fmtK(all)}</div><button class="btn" data-be="all" data-k="${all??''}"${all==null?' disabled':''}>모두 적용</button></div>`;
+  if(tps.length>1)for(const {st,i} of tps){
+    const k=solveK(x=>cycFactor(s.steps,L,f,j=>j===i?x:null));
+    h+=`<div class="be"><div>단계 ${i+1}만 바꾸기<div class="s">지금 익절 ${esc(st.k)}배 ×${esc(st.n)} · 나머지는 그대로</div></div><div class="k">${fmtK(k)}</div><button class="btn" data-be="${i}" data-k="${k??''}"${k==null?' disabled':''}>적용</button></div>`;
+  }
+  h+=`<div class="hint">${cur>=0?'지금 사이클은 이미 손익분기 이상이에요. 표시된 값까지는 익절 비율을 낮춰도 본전이에요.':'표시된 값 이상으로 익절해야 사이클이 손해를 보지 않아요.'}${all!=null&&all>S.settings.tpHi?' 모두 같은 비율로 맞추는 값이 익절 계획 구간(설정의 '+S.settings.tpLo+'~'+S.settings.tpHi+'배)을 넘어요. 배율을 낮추거나 청산 횟수를 줄여야 해요.':''}</div>`;
+  $('#beList').innerHTML=h;
+}
+function renderGoal(s,res){
+  const M=+s.target>0?+s.target:2,{L,f,T,start}=res;
+  $('#goalTo').textContent=`목표 투자금 ${f2(start*M)} USDT`;
+  const wins=res.one.filter(k=>k>=0);
+  if(!wins.length){$('#goalList').innerHTML='<div class="hint">사이클에 익절 단계가 없어요.</div>';return}
+  const lnW=wins.reduce((a,k)=>a+Math.log(1+0.01*(k-L*f-(1+k/L)*L*f)),0)/wins.length,lnL=Math.log(1-0.01*(1+L*f));
+  const avgK=wins.reduce((a,b)=>a+b,0)/wins.length,curM=res.final/start,curR=res.w/T,row=(a,b,c='')=>`<div class="rl"><span>${a}</span><b class="${c}">${b}</b></div>`;
+  let h=row('지금 조건의 결과',`${curM.toFixed(3)}배 (${f2(res.final)})`,curM>=M?'pos':'')+row('지금 이익 매매 비율',`${(curR*100).toFixed(1)}% (익절 ${res.w.toLocaleString()} / 청산 ${res.l.toLocaleString()})`);
+  if(lnW<=0){h+=`<div class="warn" style="margin-top:10px">익절 1번이 수수료 때문에 이익이 아니에요(평균 ${avgK.toFixed(2)}배). 익절 비율을 올려야 목표에 닿을 수 있어요.</div>`;$('#goalList').innerHTML=h;return}
+  const need=Math.max(0,Math.ceil((Math.log(M)-T*lnL)/(lnW-lnL)-1e-9));
+  h+=`<h4 style="margin:14px 0 4px;font-size:13px;color:var(--sub)">총 거래 ${T.toLocaleString()}번은 그대로 둘 때</h4>`;
+  if(need>T){
+    const mxx=Math.exp(T*lnW);
+    h+=row('필요한 익절 횟수','불가능','neg')+`<div class="hint">거래 ${T.toLocaleString()}번이 모두 익절이어도 ${mxx<1e6?mxx.toFixed(2):mxx.toExponential(2)}배까지만 돼요. 사이클 반복 횟수를 늘리거나 익절 비율을 올려야 해요.</div>`;
+  }else{
+    const d=need-res.w;
+    h+=row('필요한 익절 횟수',`${need.toLocaleString()}번 (청산 ${(T-need).toLocaleString()}번까지)`)+
+      row(d>0?'지금보다 더 필요한 익절':'지금보다 줄어도 되는 익절',d>0?`+${d.toLocaleString()}번`:`${Math.abs(d).toLocaleString()}번 여유`,d>0?'neg':'pos')+
+      row('필요한 이익 매매 비율',`${(need/T*100).toFixed(1)}% 이상`,need/T>curR?'neg':'pos')+
+      row('청산 1번당 필요한 익절',T-need>0?`${(need/(T-need)).toFixed(2)}번`:'청산 0번');
+  }
+  const cf=Math.exp(res.one.reduce((a,k)=>a+(k<0?lnL:Math.log(1+0.01*(k-L*f-(1+k/L)*L*f))),0));
+  h+=`<h4 style="margin:14px 0 4px;font-size:13px;color:var(--sub)">지금 사이클을 그대로 반복할 때</h4>`;
+  if(M<=1)h+=row('필요한 사이클','0번');
+  else if(cf<=1)h+=row('필요한 사이클','도달 못 함','neg')+'<div class="hint">이 사이클은 돌수록 투자금이 줄어요.</div>';
+  else{const c=Math.ceil(Math.log(M)/Math.log(cf)-1e-9);h+=row('필요한 사이클',`${c.toLocaleString()}번 (거래 ${(c*res.one.length).toLocaleString()}번)`)}
+  h+=`<div class="hint" style="margin-top:8px">익절은 이 사이클의 익절 단계들과 같은 비율(평균 ${avgK.toFixed(2)}배)로, 청산은 진입금 전액 + 수수료로 계산해요. 매 거래가 투자금의 1%라서 순서와 상관없이 결과가 같아요.</div>`;
+  $('#goalList').innerHTML=h;
+}
+function simChart(s,res,mc){
+  const len=res.one.length,marks=[];for(let t=0;t<res.T;t++)if(res.kind[t]<0)marks.push({i:t+1,c:'ml'});
+  const bars=[null];for(let t=0;t<res.T;t++)bars.push(res.pnl[t]);
+  const bandAt=i=>{if(!mc||s.band===false)return'';const bx=mc.band.x;let j=0;while(j<bx.length-1&&bx[j+1]<=i)j++;return `<br>무작위 10~90%: ${fk(mc.band.lo[j])}~${fk(mc.band.hi[j])}`};
+  setChart('sChart',{v:Array.from(res.cap),base:res.start,baseLabel:'시작 자본',bars,marks,band:mc&&s.band!==false?mc.band:null,
+    xl:i=>i===0?'시작':'거래 '+i.toLocaleString(),
+    tip:i=>{if(i===0)return `시작<br><b>${f2(res.start)} USDT</b>`;const k=res.kind[i-1];
+      return `거래 ${i.toLocaleString()} · 사이클 ${Math.ceil(i/len)}<br>${k<0?'청산':'익절 '+k+'배'} <b>${sg(res.pnl[i-1])}</b><br>투자금 <b>${f2(res.cap[i])}</b>${bandAt(i)}`}});
+}
+
+/* ================= SIM COMPARE ================= */
+const CC=['var(--c1)','var(--c2)','var(--c3)','var(--c4)'],CD=['','8 4','2 3','10 3 2 3'];
+let cmpChartEl=null,cmpSeries=[];
+function renderCmp(){
+  const sims=S.sims;$('#cmp').hidden=false;
+  cmpSel=new Set([...cmpSel].filter(id=>sims.some(s=>s.id===id)));
+  if(cmpSel.size<2)for(const s of sims){if(cmpSel.size<Math.min(4,sims.length))cmpSel.add(s.id)}
+  $('#cmpPick').innerHTML=sims.map((s,i)=>`<label class="${cmpSel.has(s.id)?'on':''}"><input type="checkbox" data-id="${esc(s.id)}"${cmpSel.has(s.id)?' checked':''}>${esc(simName(s,i))}</label>`).join('');
+  const sel=sims.filter(s=>cmpSel.has(s.id)),rows=[];cmpSeries=[];
+  sel.forEach(s=>{const res=runSim(s);if(!res)return;const mc=getMC(s,res),lv=riskLevel(res,mc),idx=cmpSeries.length;
+    const n=res.T+1,step=Math.max(1,Math.floor(n/220)),v=[];for(let i=0;i<n;i+=step)v.push(res.cap[i]/res.start);if((n-1)%step)v.push(res.cap[n-1]/res.start);
+    cmpSeries.push({name:simName(s,sims.indexOf(s)),v,idx,final:res.final});
+    rows.push(`<tr><td><span class="sw" style="border-color:${CC[idx]};border-top-style:${CD[idx]?'dashed':'solid'}"></span>${esc(simName(s,sims.indexOf(s)))}</td><td>${f2(res.final)}</td><td class="${res.final>=res.start?'pos':'neg'}">${pc(res.final/res.start-1)}</td><td class="${res.cycRet>=0?'pos':'neg'}">${pc(res.cycRet)}</td><td>${pp(res.mdd)}</td><td class="${lv==='g'?'pos':lv==='r'?'neg':''}">${LV[lv]}</td></tr>`)});
+  $('#cmpT').innerHTML=rows.join('')||'<tr><td colspan="6" style="text-align:center">비교할 시뮬레이션을 2개 이상 고르세요.</td></tr>';
+  $('#cLeg').innerHTML=cmpSeries.map(c=>`<span><span class="sw" style="border-color:${CC[c.idx]};border-top-style:${CD[c.idx]?'dashed':'solid'}"></span>${esc(c.name)} ${(c.v[c.v.length-1]).toFixed(3)}배</span>`).join('');
+  if(!cmpChartEl){cmpChartEl=$('#cChart');cmpChartEl.innerHTML='<svg></svg>';const cmpObserver=new ResizeObserver(drawCmp);cmpObserver.observe(cmpChartEl)}
+  drawCmp();
+}
+function drawCmp(){
+  const el=cmpChartEl;if(!el)return;const svg=el.firstChild,W=el.clientWidth,H=el.clientHeight;if(!W)return;
+  if(!cmpSeries.length){svg.innerHTML='';return}
+  const narrow=W<520,pl=narrow?44:52,pr=12,pt=14,pb=26,pw=W-pl-pr;
+  let mn=1,mx=1;for(const c of cmpSeries)for(const v of c.v){if(v<mn)mn=v;if(v>mx)mx=v}
+  const yt=nice(mn,mx,narrow?4:5),Y=v=>pt+(1-(v-yt.lo)/(yt.hi-yt.lo))*(H-pt-pb);
+  let s='';for(const t of yt.t){const y=Y(t);s+=`<line stroke="var(--line)" x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}"/><text x="${pl-8}" y="${y+4}" text-anchor="end" style="fill:var(--sub);font:12px 'Space Grotesk',sans-serif">${t.toFixed(t>=10?0:2)}×</text>`}
+  s+=`<line stroke="var(--sub)" stroke-dasharray="4 4" x1="${pl}" x2="${W-pr}" y1="${Y(1)}" y2="${Y(1)}" opacity=".7"/>`;
+  for(const c of cmpSeries){let p='';c.v.forEach((v,i)=>{p+=(i?'L':'M')+(pl+i/(c.v.length-1)*pw).toFixed(1)+','+Y(v).toFixed(1)});s+=`<path d="${p}" fill="none" stroke="${CC[c.idx]}" stroke-width="2.4" stroke-linejoin="round"${CD[c.idx]?` stroke-dasharray="${CD[c.idx]}"`:''}/>`}
+  s+=`<text x="${pl}" y="${H-6}" style="fill:var(--sub);font:12px 'Space Grotesk',sans-serif">시작</text><text x="${W-pr}" y="${H-6}" text-anchor="end" style="fill:var(--sub);font:12px 'Space Grotesk',sans-serif">끝 (거래 진행률)</text>`;
+  svg.setAttribute('style','position:absolute;inset:0;width:100%;height:100%');svg.innerHTML=s;
+}
+$('#cmpBtn').onclick=()=>{cmpOpen=true;renderCmp();$('#cmp').scrollIntoView({behavior:'smooth',block:'start'})};
+$('#cmpClose').onclick=()=>{cmpOpen=false;$('#cmp').hidden=true};
+$('#cmpPick').addEventListener('change',e=>{const c=e.target;if(!c.dataset.id)return;if(c.checked){if(cmpSel.size>=4){c.checked=false;toast('최대 4개까지 비교할 수 있어요.');return}cmpSel.add(c.dataset.id)}else cmpSel.delete(c.dataset.id);renderCmp()});
+
+/* ================= STORAGE ================= */
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v){Object.assign(S.settings,v.settings);Object.assign(S.inputs,v.inputs);S.records=v.records||[];S.sims=v.sims||[]}}catch(e){}}
+function writeState(){
+  if(!remote){saveLocal();return}
+  const body={settings:S.settings,inputs:S.inputs};const js=JSON.stringify(body);
+  if(js===lastWritten)return;lastWritten=js;
+  wq=wq.then(()=>stateRef.set(body)).catch(e=>console.warn(e));
+}
+let deb;function writeSoon(){clearTimeout(deb);deb=setTimeout(writeState,700)}
+async function addRec(r){
+  const id=r.id||uid36();const {id:_,...body}=r;
+  if(remote){await recCol.doc(id).set(body)}else{S.records=S.records.filter(x=>x.id!==id).concat({id,...body});saveLocal();render()}
+}
+async function delRec(id){
+  if(remote){await recCol.doc(id).delete()}else{S.records=S.records.filter(x=>x.id!==id);saveLocal();render()}
+}
+const simQ={},simDeb={},dirty=new Set();
+const simBody=s=>{const {id,...b}=s;return JSON.parse(JSON.stringify(b))};
+function writeSim(s){
+  if(!remote){saveLocal();dirty.delete(s.id);return}
+  const id=s.id,body=simBody(s);
+  simQ[id]=(simQ[id]||Promise.resolve()).then(()=>simCol.doc(id).set(body)).catch(e=>console.warn(e)).finally(()=>dirty.delete(id));
+}
+function simSoon(s){dirty.add(s.id);clearTimeout(simDeb[s.id]);simDeb[s.id]=setTimeout(()=>writeSim(s),600)}
+async function delSim(id){clearTimeout(simDeb[id]);dirty.delete(id);if(remote)await simCol.doc(id).delete();S.sims=S.sims.filter(s=>s.id!==id);if(!remote)saveLocal()}
+
+/* ================= NAV ================= */
+function go(t){
+  if(t==='sim'){t=S.sims.some(s=>s.id===activeSim)?activeSim:(S.sims[0]?.id||'sim')}
+  if(t==='calc'||t==='rec'||t==='set'){page=t}
+  else if(t==='sim'){page='sim';activeSim=null}
+  else if(S.sims.some(s=>s.id===t)){page='sim';activeSim=t}
+  else page='calc';
+  const h=page==='calc'?'':page==='sim'?(activeSim?'#sim-'+activeSim:'#sim'):'#'+page;
+  if(location.hash!==h)try{history.replaceState(null,'',h||location.pathname+location.search)}catch(e){location.hash=h}
+  if(page==='sim'&&activeSim)fillSim();
+  if(page==='set'){fill()}
+  render();scrollTo(0,0);
+}
+function fromHash(){
+  const h=location.hash.replace('#','');
+  if(h.startsWith('sim-')){const id=h.slice(4);if(!S.sims.some(s=>s.id===id)){wantSim=id;go('calc');return}go(id)}
+  else if(h==='sim'||h==='rec'||h==='set')go(h);else go('calc');
+}
+window.addEventListener('hashchange',fromHash);
+
+/* ================= MAIN EVENTS ================= */
+function fill(){
+  const i=S.inputs;
+  for(const b of document.querySelectorAll('#side button'))b.classList.toggle('on',b.dataset.v===i.side);
+  $('#levR').value=i.lev;$('#levN').value=i.lev;$('#entry').value=i.entry;$('#exit').value=i.exit;$('#fee').value=i.fee;
+  $('#cStart').value=S.settings.start??'';$('#cLo').value=S.settings.tpLo;$('#cHi').value=S.settings.tpHi;
+}
+function onIn(){
+  if(this.id==='levR'||this.id==='levN'){if(this.id==='levN'&&this.value==='')return;const L=clamp(Math.round(+this.value||1),1,100);S.inputs.lev=L;$('#levR').value=L;if(this.id==='levR')$('#levN').value=L}
+  else S.inputs[this.id]=this.value;
+  render();writeSoon();
+}
+for(const id of ['levR','levN','entry','exit','fee'])$('#'+id).addEventListener('input',onIn);
+$('#levN').addEventListener('change',()=>{$('#levN').value=S.inputs.lev});
+$('#side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.inputs.side=b.dataset.v;fill();render();writeSoon()});
+$('#tpLoB').onclick=()=>{if(lastCalc?.ok){S.inputs.exit=+lastCalc.lo.p.toFixed(2);fill();render();writeSoon()}};
+$('#tpHiB').onclick=()=>{if(lastCalc?.ok){S.inputs.exit=+lastCalc.hi.p.toFixed(2);fill();render();writeSoon()}};
+$('#period').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;period=b.dataset.p;for(const x of document.querySelectorAll('#period button'))x.classList.toggle('on',x===b);mainChart()});
+
+let toastTimer,undoFn=null;
+function toast(t,fn){$('#toastT').textContent=t;undoFn=fn||null;$('#toastU').style.display=fn?'':'none';$('#toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),6000)}
+$('#toastU').onclick=async()=>{if(undoFn){const f=undoFn;undoFn=null;$('#toast').classList.remove('show');try{await f()}catch(e){toast('되돌리지 못했어요.')}}};
+
+$('#saveT').onclick=async()=>{
+  const r=lastCalc;if(!(r?.ok&&r.hasX))return;
+  const rec={kind:'trade',ts:Date.now(),side:S.inputs.side,lev:r.L,entry:r.e,exit:r.x,margin:r.M,feeRate:+S.inputs.fee||0,fee:r.fees,net:r.net,roe:r.roe,zone:r.zone,memo:$('#memo').value.trim()};
+  $('#saveT').disabled=true;$('#saveErr').textContent='';
+  try{await addRec(rec);$('#memo').value='';toast('거래를 저장했어요. 전체 투자금에 반영됐어요.')}
+  catch(e){$('#saveErr').textContent=e?.code==='quota_exceeded'?'저장 공간이 가득 찼어요. 오래된 기록을 지워주세요.':'저장하지 못했어요. 다시 시도해 주세요.'}
+  render();
+};
+function nowLocal(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)}
+function openFlow(k){flowKind=k;$('#flowT').textContent=k==='dep'?'입금':'출금';$('#fAmt').value='';$('#fMemo').value='';$('#fDate').value=nowLocal();$('#fErr').textContent='';$('#flow').classList.add('open');$('#fAmt').focus()}
+$('#openDep').onclick=()=>openFlow('dep');$('#openWd').onclick=()=>openFlow('wd');
+$('#fCancel').onclick=()=>$('#flow').classList.remove('open');
+$('#fSave').onclick=async()=>{
+  const a=+$('#fAmt').value,C=capital();
+  if(!(a>0)){$('#fErr').textContent='금액을 입력하세요.';return}
+  if(flowKind==='wd'&&a>C+1e-9){$('#fErr').textContent=`현재 투자금(${f2(C)} USDT)보다 많이 출금할 수 없어요.`;return}
+  const dv=$('#fDate').value,ts=dv?new Date(dv).getTime():Date.now();
+  try{await addRec({kind:flowKind,ts:isNaN(ts)?Date.now():ts,amount:a,memo:$('#fMemo').value.trim()});$('#flow').classList.remove('open');toast(flowKind==='dep'?'입금을 기록했어요.':'출금을 기록했어요.')}
+  catch(e){$('#fErr').textContent='저장하지 못했어요. 다시 시도해 주세요.'}
+};
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.f;for(const x of document.querySelectorAll('#tabs button'))x.classList.toggle('on',x===b);renderList()});
+$('#list').addEventListener('click',async e=>{
+  const b=e.target.closest('.del');if(!b)return;
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='정말 삭제?';setTimeout(()=>{if(b.isConnected){b.classList.remove('arm');b.textContent='삭제'}},3000);return}
+  const rec=S.records.find(x=>x.id===b.dataset.id);if(!rec)return;
+  try{await delRec(rec.id);toast('기록을 삭제했어요.',()=>addRec(rec))}catch(err){toast('삭제하지 못했어요.')}
+});
+$('#frSave').onclick=()=>{const v=+$('#frStart').value;if(v>0){S.settings.start=v;writeState();fill();render()}};
+$('#cSave').onclick=()=>{
+  const s=$('#cStart').value,lo=+$('#cLo').value,hi=+$('#cHi').value;
+  if(s!==''&&!(+s>=0)){$('#cErr').textContent='시작 자본을 확인하세요.';return}
+  if(!(lo>0&&hi>0&&lo<=hi&&hi<=1)){$('#cErr').textContent='익절 비율은 0보다 크고 1 이하이며, 최소 ≤ 최대여야 해요.';return}
+  $('#cErr').textContent='';S.settings={...S.settings,start:s===''?null:+s,tpLo:lo,tpHi:hi};writeState();render();toast('설정을 저장했어요.');
+};
+
+/* ================= SIM EVENTS ================= */
+const simEdit=fn=>{const s=curSim();if(!s)return;fn(s);simSoon(s);render()};
+$('#sName').addEventListener('input',e=>simEdit(s=>{s.name=e.target.value.trim()}));
+$('#sStart').addEventListener('input',e=>simEdit(s=>{s.start=e.target.value===''?'':+e.target.value}));
+$('#sLev').addEventListener('input',e=>{if(e.target.value==='')return;simEdit(s=>{s.lev=clamp(Math.round(+e.target.value||1),1,100)})});
+$('#sLev').addEventListener('change',e=>{const s=curSim();if(s)e.target.value=s.lev});
+$('#sFee').addEventListener('input',e=>simEdit(s=>{s.fee=Math.max(0,+e.target.value||0)}));
+$('#sX').addEventListener('input',e=>{if(e.target.value==='')return;simEdit(s=>{s.x=Math.max(1,Math.round(+e.target.value||1))})});
+$('#sX').addEventListener('change',e=>{const s=curSim();if(s)e.target.value=s.x});
+$('#sBand').addEventListener('change',e=>simEdit(s=>{s.band=e.target.checked}));
+$('#sUseCap').onclick=()=>simEdit(s=>{s.start=Math.round(capital()*100)/100;$('#sStart').value=s.start});
+$('#addTp').onclick=()=>simEdit(s=>{s.steps.push({t:'tp',k:S.settings.tpHi,n:1});renderSteps()});
+$('#addLiq').onclick=()=>simEdit(s=>{s.steps.push({t:'liq',n:1});renderSteps()});
+$('#sTarget').addEventListener('input',e=>{if(e.target.value==='')return;simEdit(s=>{s.target=Math.max(0.01,+e.target.value||2)})});
+$('#steps').addEventListener('input',e=>{
+  const row=e.target.closest('.stp'),fld=e.target.dataset.f;if(!row||!fld||fld==='t')return;if(e.target.value==='')return;
+  simEdit(s=>{const st=s.steps[+row.dataset.i];if(fld==='k')st.k=Math.max(0,+e.target.value||0);else st.n=clamp(Math.round(+e.target.value||1),1,500)});
+});
+$('#steps').addEventListener('change',e=>{
+  const row=e.target.closest('.stp');if(!row)return;
+  if(e.target.dataset.f==='t')simEdit(s=>{const st=s.steps[+row.dataset.i];st.t=e.target.value;if(st.t==='tp'&&!(st.k>0))st.k=S.settings.tpHi;renderSteps()});
+  else renderSteps();
+});
+$('#steps').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-op]');if(!b)return;const i=+b.closest('.stp').dataset.i;
+  simEdit(s=>{const a=s.steps;if(b.dataset.op==='rm')a.splice(i,1);else{const j=b.dataset.op==='up'?i-1:i+1;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]]}renderSteps()});
+});
+$('#beList').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-be]');if(!b||b.dataset.k==='')return;const k=+b.dataset.k,w=b.dataset.be;
+  simEdit(s=>{s.steps.forEach((st,i)=>{if(st.t==='tp'&&(w==='all'||+w===i))st.k=k});renderSteps()});
+  toast(w==='all'?`모든 익절 단계를 ${k}배로 바꿨어요.`:`단계 ${+w+1}을 ${k}배로 바꿨어요.`);
+});
+$('#sDup').onclick=()=>{const s=curSim();if(!s)return;const c={...JSON.parse(JSON.stringify(s)),id:uid36(),name:simName(s,S.sims.indexOf(s))+' 복사본',created:Date.now()};S.sims.push(c);writeSim(c);go(c.id);toast('시뮬레이션을 복제했어요.')};
+let delArm=0;
+$('#sDel').onclick=async()=>{
+  const s=curSim();if(!s)return;const b=$('#sDel');
+  if(Date.now()-delArm>3000){delArm=Date.now();b.classList.add('arm');b.textContent='정말 삭제?';setTimeout(()=>{b.classList.remove('arm');b.textContent='삭제'},3000);return}
+  delArm=0;b.classList.remove('arm');b.textContent='삭제';
+  const copy=JSON.parse(JSON.stringify(s));
+  try{await delSim(s.id);activeSim=null;go('sim');toast('시뮬레이션을 삭제했어요.',async()=>{S.sims.push(copy);S.sims.sort((a,b)=>a.created-b.created);writeSim(copy);go(copy.id)})}catch(e){toast('삭제하지 못했어요.')}
+};
+
+
+/* ================= BACKUP (standalone) ================= */
+(function(){
+  const card=$('#bkCard');if(window.claude?.use)return;card.hidden=false;
+  try{navigator.storage?.persist?.()}catch(e){}
+  const msg=t=>{$('#bkMsg').textContent=t};
+  $('#bkOut').onclick=()=>{
+    const d=new Date(),z=n=>String(n).padStart(2,'0');
+    const name=`세시봉-백업-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}.json`;
+    const blob=new Blob([JSON.stringify({app:'sesibong',v:1,saved:d.toISOString(),data:S})],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg(`${name} 저장했어요. 카톡 나에게 보내기·구글 드라이브 등에 보관하세요.`);
+  };
+  $('#bkIn').onclick=()=>$('#bkFile').click();
+  $('#bkFile').onchange=async e=>{
+    const f=e.target.files[0];e.target.value='';if(!f)return;
+    try{
+      const o=JSON.parse(await f.text());const v=o&&o.app==='sesibong'?o.data:null;
+      if(!v||!Array.isArray(v.records)||!v.settings)throw 0;
+      if(!confirm(`백업을 불러오면 이 기기의 현재 데이터가 바뀌어요.
+기록 ${v.records.length}건, 시뮬레이션 ${(v.sims||[]).length}개를 불러올까요?`))return;
+      localStorage.setItem(LS,JSON.stringify({settings:v.settings,inputs:v.inputs||{},records:v.records,sims:v.sims||[]}));
+      location.reload();
+    }catch(err){msg('이 파일은 세시봉 백업 파일이 아니에요.')}
+  };
+})();
+
+/* ================= BOOT ================= */
+loadLocal();const localRecs=S.records.slice(),localSims=S.sims.slice();fill();applyTheme();fromHash();
+$('#syncT').textContent='이 기기에만 저장 중';
+(async()=>{
+  if(!window.claude?.use){$('#syncT').textContent='이 폰에 저장 중 · 설정에서 백업 가능';return}
+  $('#syncT').textContent='동기화 연결 중…';
+  const slow=setTimeout(()=>{$('#syncT').textContent='동기화 서버에 아직 연결되지 않았어요. 표시된 값이 최신이 아닐 수 있어요.'},10000);
+  const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+  const uid=user?await user.id():null;
+  if(!db||!uid){clearTimeout(slow);$('#syncT').textContent='이 기기에만 저장 중 (로그인하면 동기화돼요)';return}
+  stateRef=db.doc('data/users/'+uid+'/state');recCol=stateRef.collection('records');simCol=stateRef.collection('sims');remote=true;
+  let first=true,simFirst=true;
+  const fail=()=>{clearTimeout(slow);$('#syncT').textContent='동기화가 끊겼어요. 페이지를 다시 열어주세요.'};
+  stateRef.onSnapshot(s=>{
+    if(!s.metadata.fromCache){clearTimeout(slow);$('#syncT').textContent='모든 기기에 동기화됨'}
+    if(s.exists){
+      const v=s.data();
+      if(v.settings)S.settings={...S.settings,...v.settings};
+      const typing=document.activeElement&&document.activeElement.matches('#pCalc input');
+      if(v.inputs&&(first||(!s.metadata.hasPendingWrites&&!typing)))S.inputs={...S.inputs,...v.inputs};
+      lastWritten=JSON.stringify({settings:S.settings,inputs:S.inputs});
+      fill();render();
+    }else if(first&&!s.metadata.fromCache){
+      writeState();
+      for(const r of localRecs)addRec(r).catch(()=>{});
+    }
+    if(!s.metadata.fromCache)first=false;
+  },fail);
+  recCol.orderBy('ts','desc').onSnapshot(q=>{S.records=q.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
+  simCol.orderBy('created','asc').onSnapshot(q=>{
+    if(simFirst&&!q.metadata.fromCache){simFirst=false;if(q.empty&&localSims.length){for(const s of localSims)writeSim(s);return}}
+    const typing=document.activeElement&&document.activeElement.closest('#pSim');
+    const next=q.docs.map(d=>{const id=d.id,local=S.sims.find(x=>x.id===id);if(local&&(dirty.has(id)||(typing&&id===activeSim)))return local;return{id,...JSON.parse(JSON.stringify(d.data()))}});
+    for(const l of S.sims)if(dirty.has(l.id)&&!next.some(x=>x.id===l.id))next.push(l);
+    S.sims=next;
+    if(wantSim&&S.sims.some(x=>x.id===wantSim)){const id=wantSim;wantSim=null;go(id);return}
+    if(page==='sim'&&activeSim&&!S.sims.some(x=>x.id===activeSim)){activeSim=null;go('sim');return}
+    if(page==='sim'&&!typing)fillSim();
+    render();
+  },fail);
+})();
+}
+</script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
+</body>
+</html>
