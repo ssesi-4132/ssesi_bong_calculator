@@ -43,6 +43,9 @@ h2{font-size:18px;margin:0 0 10px}
 .th button{border:0;background:transparent;color:var(--sub);min-height:34px;padding:0 12px;border-radius:99px;font:600 13px Pretendard,sans-serif;cursor:pointer}
 .th button.on{background:var(--gd);color:var(--onG)}
 .mult{display:block;font-size:13px;font-weight:600;margin-top:2px;font-family:"Space Grotesk",sans-serif}
+.vault{display:block;background:none;border:0;padding:2px 0;min-height:32px;color:var(--sub);font:600 14px "Space Grotesk",Pretendard,sans-serif;cursor:pointer;text-align:left}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:18px;width:min(320px,88vw)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
 .cap{display:flex;justify-content:space-between;gap:12px;background:var(--mist);border-radius:16px;padding:10px 16px;margin-top:10px}
 .cap small{display:block;font-size:12px;color:var(--sub)}.cap b{font:700 clamp(20px,5vw,26px)/1.2 "Space Grotesk",sans-serif;white-space:nowrap}
 .cap div:last-child{text-align:right}
@@ -200,7 +203,7 @@ td{font-family:"Space Grotesk",sans-serif}
     <div><h1>세시봉 계산기</h1><div class="sync" id="sync"><span class="dot8"></span><span id="syncT">불러오는 중…</span></div></div>
     <div class="th" id="themeSeg" role="group" aria-label="화면 색상"><button data-th="light">화이트</button><button data-th="dark">다크</button></div>
   </div>
-  <div class="cap"><div><small>현재 투자금</small><b id="capV">–</b><span class="mult" id="capX"></span></div><div><small>이번 진입금 (1%)</small><b id="marV">–</b></div></div>
+  <div class="cap"><div><small>현재 투자금</small><b id="capV">–</b><span class="mult" id="capX"></span><button type="button" class="vault" id="vaultB" hidden></button></div><div><small>이번 진입금 (1%)</small><b id="marV">–</b></div></div>
 </header>
 <nav class="nav" id="nav" aria-label="메뉴"></nav>
 
@@ -463,6 +466,18 @@ td{font-family:"Space Grotesk",sans-serif}
     <div class="th" id="themeSeg2" style="display:inline-flex"><button data-th="light">화이트</button><button data-th="dark">다크</button></div>
     <p class="hint">화면 색상은 모든 기기에 같이 적용돼요. 청산가는 유지증거금을 뺀 근사치(진입가 ± 100/배율 %)예요. 실제 거래소 청산가는 이보다 조금 더 가까워요. 펀딩비는 포함하지 않아요.</p>
   </section>
+  <section class="card" id="vtCard" style="margin-top:12px">
+    <h2>투자한 금액 (비밀번호 잠금)</h2>
+    <p class="hint" style="margin-top:0" id="vtHint"></p>
+    <div class="setg">
+      <div><label for="vtAmt">지금까지 투자한 금액</label><input id="vtAmt" type="number" inputmode="decimal" min="0" step="any" autocomplete="off"></div>
+      <div><label for="vtUnit">단위</label><select id="vtUnit"><option value="원">원</option><option value="USDT">USDT</option></select></div>
+      <div><label for="vtPw" id="vtPwL">비밀번호</label><input id="vtPw" type="password" maxlength="64" autocomplete="new-password"></div>
+      <div id="vtPw2W"><label for="vtPw2">비밀번호 확인</label><input id="vtPw2" type="password" maxlength="64" autocomplete="new-password"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" id="vtSave" style="flex:1">잠가서 저장</button><button class="btn red" id="vtDel" hidden>삭제</button></div>
+    <div class="err" id="vtErr"></div>
+  </section>
   <section class="card" id="bkCard" hidden style="margin-top:12px">
     <h2>백업 / 폰 바꿀 때</h2>
     <p class="hint" style="margin-top:0">기록·시뮬레이션·설정을 파일 하나로 저장해요. 새 폰에서 앱을 열고 이 파일을 불러오면 그대로 이어져요.</p>
@@ -471,6 +486,14 @@ td{font-family:"Space Grotesk",sans-serif}
     <div class="hint" id="bkMsg"></div>
   </section>
 </main>
+
+<dialog id="pwDlg" aria-label="비밀번호 입력">
+  <form id="pwForm">
+    <label for="pwIn">비밀번호</label><input id="pwIn" type="password" maxlength="64" autocomplete="off">
+    <div class="err" id="pwErr"></div>
+    <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn" id="pwCancel" style="flex:1">취소</button><button type="submit" class="btn pri" style="flex:1">확인</button></div>
+  </form>
+</dialog>
 
 <div class="toast" id="toast"><span id="toastT"></span><button id="toastU">되돌리기</button></div>
 
@@ -570,7 +593,7 @@ function guideOf(r){
 /* ================= RENDER: CALC ================= */
 function renderHeader(){
   const C=capital(),has=S.settings.start!==null&&S.settings.start!=='';
-  $('#capV').textContent=has?f2(C)+' USDT':'–';{const inv=(Number(S.settings.start)||0)+S.records.reduce((a,r)=>a+(r.kind==='dep'?r.amount:0),0),x=$('#capX');if(has&&inv>0){const m=C/inv;x.textContent=`투자금의 ${m.toFixed(2)}배`;x.style.color=m>=1?'var(--gd)':'var(--r)'}else x.textContent=''}$('#marV').textContent=has?f2(C*0.01)+' USDT':'–';
+  vaultRender();$('#capV').textContent=has?f2(C)+' USDT':'–';{const inv=(Number(S.settings.start)||0)+S.records.reduce((a,r)=>a+(r.kind==='dep'?r.amount:0),0),x=$('#capX');if(has&&inv>0){const m=C/inv;x.textContent=`투자금의 ${m.toFixed(2)}배`;x.style.color=m>=1?'var(--gd)':'var(--r)'}else x.textContent=''}$('#marV').textContent=has?f2(C*0.01)+' USDT':'–';
   return has;
 }
 const ICON={bt:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',calc:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01"/>',sim:'<path d="M3 17l5-6 4 4 8-9"/><path d="M14 6h6v6"/>',rec:'<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',set:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'};
@@ -1090,6 +1113,44 @@ $('#cSave').onclick=()=>{
   if(s!==''&&!(+s>=0)){$('#cErr').textContent='시작 자본을 확인하세요.';return}
   if(!(lo>0&&hi>0&&lo<=hi&&hi<=1)){$('#cErr').textContent='익절 비율은 0보다 크고 1 이하이며, 최소 ≤ 최대여야 해요.';return}
   $('#cErr').textContent='';S.settings={...S.settings,start:s===''?null:+s,tpLo:lo,tpHi:hi};writeState();render();toast('설정을 저장했어요.');
+};
+
+/* ================= 잠금 금액 ================= */
+let vtShown=null,vtTimer=null;
+const b64=u=>btoa(String.fromCharCode(...new Uint8Array(u))),unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function vtKey(pw,salt){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function vtLock(obj,pw){const s=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const d=await crypto.subtle.encrypt({name:'AES-GCM',iv},await vtKey(pw,s),new TextEncoder().encode(JSON.stringify(obj)));return{s:b64(s),iv:b64(iv),d:b64(d)}}
+async function vtOpen(v,pw){const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(v.iv)},await vtKey(pw,unb64(v.s)),unb64(v.d));return JSON.parse(new TextDecoder().decode(p))}
+function vtHide(){vtShown=null;clearTimeout(vtTimer);vaultRender()}
+function vaultRender(){
+  const v=S.settings.vault,b=$('#vaultB');
+  if(vtShown&&vtShown.d!==v?.d)vtShown=null;
+  b.hidden=!v;
+  if(v)b.textContent=vtShown?`총 투자 ${Number(vtShown.amt).toLocaleString('ko-KR',{maximumFractionDigits:2})} ${vtShown.unit}`:'총 투자 ****';
+  $('#vtPw2W').hidden=!!v;$('#vtDel').hidden=!v;$('#vtPwL').textContent=v?'현재 비밀번호':'새 비밀번호 (4자 이상)';
+  $('#vtHint').textContent=v?'저장돼 있어요. 금액을 바꾸려면 새 금액과 현재 비밀번호를 적고 저장하세요. 비밀번호를 잊으면 삭제하고 다시 적어야 해요.':'저장하면 화면 위쪽 "투자금의 N배" 아래에 **** 로 보이고, 눌러서 비밀번호를 맞혀야 금액이 보여요. 비밀번호를 잊으면 되살릴 수 없어요.';
+}
+$('#vaultB').onclick=()=>{if(vtShown){vtHide();return}$('#pwIn').value='';$('#pwErr').textContent='';$('#pwDlg').showModal();$('#pwIn').focus()};
+$('#pwCancel').onclick=()=>$('#pwDlg').close();
+$('#pwForm').addEventListener('submit',async e=>{e.preventDefault();const v=S.settings.vault;if(!v){$('#pwDlg').close();return}
+  try{const o=await vtOpen(v,$('#pwIn').value);vtShown={...o,d:v.d};$('#pwDlg').close();vaultRender();clearTimeout(vtTimer);vtTimer=setTimeout(vtHide,30000)}
+  catch(err){$('#pwErr').textContent='비밀번호가 맞지 않아요.';$('#pwIn').select()}});
+$('#pwDlg').addEventListener('close',()=>{$('#pwIn').value=''});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if($('#pwDlg').open)$('#pwDlg').close();vtHide()}});
+$('#vtSave').onclick=async()=>{
+  const v=S.settings.vault,a=$('#vtAmt').value,pw=$('#vtPw').value,err=t=>{$('#vtErr').textContent=t};
+  if(a===''||!(+a>=0))return err('금액을 입력하세요.');
+  if(!window.crypto?.subtle)return err('이 환경에서는 잠금을 쓸 수 없어요. https 주소로 열어 주세요.');
+  if(v){try{await vtOpen(v,pw)}catch(e){return err('현재 비밀번호가 맞지 않아요.')}}
+  else{if(pw.length<4)return err('비밀번호는 4자 이상으로 정해 주세요.');if(pw!==$('#vtPw2').value)return err('비밀번호 확인이 서로 달라요.')}
+  S.settings.vault=await vtLock({amt:+a,unit:$('#vtUnit').value},pw);
+  for(const id of ['vtAmt','vtPw','vtPw2'])$('#'+id).value='';err('');vtShown=null;writeState();vaultRender();toast('투자한 금액을 잠가서 저장했어요.');
+};
+$('#vtDel').onclick=()=>{const b=$('#vtDel');
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='정말 삭제?';setTimeout(()=>{b.classList.remove('arm');b.textContent='삭제'},3000);return}
+  b.classList.remove('arm');b.textContent='삭제';S.settings.vault=null;$('#vtErr').textContent='';writeState();vtHide();toast('잠긴 금액을 삭제했어요.');
 };
 
 /* ================= SIM EVENTS ================= */
