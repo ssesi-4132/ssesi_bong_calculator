@@ -44,6 +44,7 @@ h2{font-size:18px;margin:0 0 10px}
 .th button.on{background:var(--gd);color:var(--onG)}
 .mult{display:block;font-size:13px;font-weight:600;margin-top:2px;font-family:"Space Grotesk",sans-serif}
 .vault{display:block;background:none;border:0;padding:2px 0;min-height:32px;color:var(--sub);font:600 14px "Space Grotesk",Pretendard,sans-serif;cursor:pointer;text-align:left}
+.vault small{display:block;font-size:12px;font-weight:500;color:var(--sub)}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:18px;width:min(320px,88vw)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 .cap{display:flex;justify-content:space-between;gap:12px;background:var(--mist);border-radius:16px;padding:10px 16px;margin-top:10px}
@@ -475,6 +476,9 @@ td{font-family:"Space Grotesk",sans-serif}
       <div><label for="vtPw" id="vtPwL">비밀번호</label><input id="vtPw" type="password" maxlength="64" autocomplete="new-password"></div>
       <div id="vtPw2W"><label for="vtPw2">비밀번호 확인</label><input id="vtPw2" type="password" maxlength="64" autocomplete="new-password"></div>
     </div>
+    <div style="margin-top:12px"><label for="vtFx">환율 직접 입력 (1 USDT = ? 원, 비우면 자동)</label><input id="vtFx" type="number" inputmode="decimal" min="0" step="any"></div>
+    <div class="hint" id="vtFxN"></div>
+    <div class="hint">자동 환율은 하루 한 번 바뀌는 원/달러 환율이에요. <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener" style="color:inherit">Rates By Exchange Rate API</a></div>
     <div style="display:flex;gap:8px;margin-top:14px"><button class="btn pri" id="vtSave" style="flex:1">잠가서 저장</button><button class="btn red" id="vtDel" hidden>삭제</button></div>
     <div class="err" id="vtErr"></div>
   </section>
@@ -1046,7 +1050,7 @@ function go(t){
   const h=page==='calc'?'':page==='sim'?(activeSim?'#sim-'+activeSim:'#sim'):'#'+page;
   if(location.hash!==h)try{history.replaceState(null,'',h||location.pathname+location.search)}catch(e){location.hash=h}
   if(page==='sim'&&activeSim)fillSim();
-  if(page==='set'){fill()}if(page==='bt'&&!BT.candles)btFill();
+  if(page==='set'){fill();fxLoad().then(vaultRender)}if(page==='bt'&&!BT.candles)btFill();
   render();scrollTo(0,0);
 }
 function fromHash(){
@@ -1061,7 +1065,7 @@ function fill(){
   const i=S.inputs;
   for(const b of document.querySelectorAll('#side button'))b.classList.toggle('on',b.dataset.v===i.side);
   $('#levR').value=i.lev;$('#levN').value=i.lev;$('#entry').value=i.entry;$('#exit').value=i.exit;$('#fee').value=i.fee;
-  $('#coin').value=i.coin||'';$('#cStart').value=S.settings.start??'';$('#cLo').value=S.settings.tpLo;$('#cHi').value=S.settings.tpHi;
+  $('#coin').value=i.coin||'';$('#cStart').value=S.settings.start??'';$('#cLo').value=S.settings.tpLo;$('#vtFx').value=S.settings.fxManual??'';$('#cHi').value=S.settings.tpHi;
 }
 function onIn(){
   if(this.id==='levR'||this.id==='levN'){if(this.id==='levN'&&this.value==='')return;const L=clamp(Math.round(+this.value||1),1,100);S.inputs.lev=L;$('#levR').value=L;if(this.id==='levR')$('#levN').value=L}
@@ -1123,19 +1127,41 @@ async function vtKey(pw,salt){const m=await crypto.subtle.importKey('raw',new Te
 async function vtLock(obj,pw){const s=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
   const d=await crypto.subtle.encrypt({name:'AES-GCM',iv},await vtKey(pw,s),new TextEncoder().encode(JSON.stringify(obj)));return{s:b64(s),iv:b64(iv),d:b64(d)}}
 async function vtOpen(v,pw){const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(v.iv)},await vtKey(pw,unb64(v.s)),unb64(v.d));return JSON.parse(new TextDecoder().decode(p))}
+/* ---- 원/달러 일일 환율 (1 USDT = 1달러로 계산) ---- */
+const FXK='sesibong-fx';let fx=null;try{fx=JSON.parse(localStorage.getItem(FXK)||'null')}catch(e){}
+async function fxLoad(){
+  if(fx&&Date.now()-fx.at<3*36e5)return;
+  const srcs=[['https://open.er-api.com/v6/latest/USD',j=>({r:j.rates.KRW,d:j.time_last_update_unix*1000})],['https://api.frankfurter.app/latest?from=USD&to=KRW',j=>({r:j.rates.KRW,d:Date.parse(j.date)})]];
+  for(const [u,p] of srcs){try{const res=await fetch(u,{cache:'no-store'});if(!res.ok)continue;const o=p(await res.json());
+    if(o.r>0){fx={r:o.r,d:o.d,at:Date.now()};try{localStorage.setItem(FXK,JSON.stringify(fx))}catch(e){}return}}catch(e){}}
+}
+const fxRate=()=>S.settings.fxManual>0?S.settings.fxManual:(fx?.r||null);
+const fxDay=()=>{if(!fx?.d)return '';const d=new Date(fx.d);return `${d.getMonth()+1}/${d.getDate()} 기준`};
+function fxNote(){const r=fxRate();$('#vtFxN').textContent=r?`적용 환율: 1 USDT = ${f2(r)}원 (${S.settings.fxManual>0?'직접 입력':'자동 · '+fxDay()})`:'환율을 아직 못 불러왔어요. 위 칸에 직접 적어도 돼요.'}
+function vtHtml(o){
+  const won=o.unit==='원',rate=fxRate(),amt=Number(o.amt),wonTxt=won?`${amt.toLocaleString('ko-KR')}원`:'';
+  if(won&&!rate)return `총 투자 ${wonTxt}<small>환율을 불러오지 못해 USDT로 바꾸지 못했어요</small>`;
+  const inv=won?amt/rate:amt,has=S.settings.start!=null,C=has?capital():0,diff=C-inv;
+  const col=!has||Math.abs(diff)<0.005?'var(--ink)':diff<0?'var(--r)':'var(--gd)';
+  return `<span style="color:${col}">총 투자 ${f2(inv)} USDT</span>`
+    +(has&&inv>0?`<span style="color:${col};display:block">${diff<-0.005?'손실':diff>0.005?'수익':'본전'} ${sg(diff)} USDT (${pc(diff/inv)})</span>`:'')
+    +(won?`<small>${wonTxt} · 1 USDT = ${f2(rate)}원</small>`:'');
+}
+$('#vtFx').addEventListener('change',()=>{const n=+$('#vtFx').value;S.settings.fxManual=n>0?n:null;writeState();vaultRender()});
 function vtHide(){vtShown=null;clearTimeout(vtTimer);vaultRender()}
 function vaultRender(){
   const v=S.settings.vault,b=$('#vaultB');
   if(vtShown&&vtShown.d!==v?.d)vtShown=null;
   b.hidden=!v;
-  if(v)b.textContent=vtShown?`총 투자 ${Number(vtShown.amt).toLocaleString('ko-KR',{maximumFractionDigits:2})} ${vtShown.unit}`:'총 투자 ****';
+  if(v){if(vtShown)b.innerHTML=vtHtml(vtShown);else b.textContent='총 투자 ****'}
+  fxNote();
   $('#vtPw2W').hidden=!!v;$('#vtDel').hidden=!v;$('#vtPwL').textContent=v?'현재 비밀번호':'새 비밀번호 (4자 이상)';
   $('#vtHint').textContent=v?'저장돼 있어요. 금액을 바꾸려면 새 금액과 현재 비밀번호를 적고 저장하세요. 비밀번호를 잊으면 삭제하고 다시 적어야 해요.':'저장하면 화면 위쪽 "투자금의 N배" 아래에 **** 로 보이고, 눌러서 비밀번호를 맞혀야 금액이 보여요. 비밀번호를 잊으면 되살릴 수 없어요.';
 }
 $('#vaultB').onclick=()=>{if(vtShown){vtHide();return}$('#pwIn').value='';$('#pwErr').textContent='';$('#pwDlg').showModal();$('#pwIn').focus()};
 $('#pwCancel').onclick=()=>$('#pwDlg').close();
 $('#pwForm').addEventListener('submit',async e=>{e.preventDefault();const v=S.settings.vault;if(!v){$('#pwDlg').close();return}
-  try{const o=await vtOpen(v,$('#pwIn').value);vtShown={...o,d:v.d};$('#pwDlg').close();vaultRender();clearTimeout(vtTimer);vtTimer=setTimeout(vtHide,30000)}
+  try{const o=await vtOpen(v,$('#pwIn').value);vtShown={...o,d:v.d};$('#pwDlg').close();vaultRender();fxLoad().then(vaultRender);clearTimeout(vtTimer);vtTimer=setTimeout(vtHide,30000)}
   catch(err){$('#pwErr').textContent='비밀번호가 맞지 않아요.';$('#pwIn').select()}});
 $('#pwDlg').addEventListener('close',()=>{$('#pwIn').value=''});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if($('#pwDlg').open)$('#pwDlg').close();vtHide()}});
