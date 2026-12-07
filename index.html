@@ -44,6 +44,7 @@ h2{font-size:18px;margin:0 0 10px}
 .th button.on{background:var(--gd);color:var(--onG)}
 .mult{display:block;font-size:13px;font-weight:600;margin-top:2px;font-family:"Space Grotesk",sans-serif}
 .vault{display:block;background:none;border:0;padding:2px 0;min-height:32px;color:var(--sub);font:600 14px "Space Grotesk",Pretendard,sans-serif;cursor:pointer;text-align:left}
+.arow{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .vault small{display:block;font-size:12px;font-weight:500;color:var(--sub)}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);padding:18px;width:min(320px,88vw)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
@@ -450,6 +451,10 @@ td{font-family:"Space Grotesk",sans-serif}
     </div>
     <div class="list" id="list"></div>
   </section>
+  <section>
+    <div style="display:flex;gap:8px"><button class="btn pri" id="arcB" style="flex:1">묶어서 보관</button><button class="btn red" id="clrB" style="flex:1">전체 삭제</button></div>
+    <details class="dt" style="margin-top:10px"><summary id="arcSum">보관한 묶음 (0)</summary><div class="in" id="arcList"></div></details>
+  </section>
 </main>
 
 <!-- ============ 설정 ============ -->
@@ -499,6 +504,19 @@ td{font-family:"Space Grotesk",sans-serif}
   </form>
 </dialog>
 
+<dialog id="arcDlg" aria-label="기록 묶어서 보관">
+  <form id="arcForm">
+    <label for="arcName">묶음 이름</label><input id="arcName" maxlength="40" autocomplete="off">
+    <p class="hint" id="arcN"></p>
+    <div style="display:flex;gap:8px;margin-top:12px"><button type="button" class="btn" id="arcCancel" style="flex:1">취소</button><button type="submit" class="btn pri" style="flex:1">보관</button></div>
+  </form>
+</dialog>
+<dialog id="clrDlg" aria-label="기록 전체 삭제">
+  <b id="clrT"></b>
+  <p class="hint" id="clrH"></p>
+  <div style="display:grid;gap:8px;margin-top:12px"><button class="btn red" id="clrKeep"></button><button class="btn red" id="clrReset"></button><button class="btn" id="clrCancel">취소</button></div>
+</dialog>
+
 <div class="toast" id="toast"><span id="toastT"></span><button id="toastU">되돌리기</button></div>
 
 <script>
@@ -507,6 +525,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=n=>Math.round(n*100+(n>=0?1e-6:-1e-6))/100;
 const f2=n=>r2(Number(n)).toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const f4=n=>Number(n).toLocaleString('ko-KR',{minimumFractionDigits:4,maximumFractionDigits:4});
 const f6=n=>Number(n).toLocaleString('ko-KR',{minimumFractionDigits:6,maximumFractionDigits:6});
 const sg=n=>(n>0?'+':n<0?'−':'')+f2(Math.abs(n));
 const pc=n=>(n>0?'+':n<0?'−':'')+Math.abs(n*100).toFixed(2)+'%';
@@ -514,7 +533,7 @@ const pp=n=>(n*100).toFixed(n>0&&n<0.001?2:1)+'%';
 const fk=v=>{const a=Math.abs(v),s=v<0?'−':'';return a>=1e9?s+(a/1e9).toFixed(1)+'B':a>=1e6?s+(a/1e6).toFixed(a>=1e7?1:2)+'M':a>=1e4?s+(a/1e3).toFixed(1)+'K':s+a.toFixed(a<10?2:0)};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const uid36=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-const S={settings:{start:null,tpLo:0.5,tpHi:0.7,theme:null},inputs:{side:'long',lev:100,entry:'',exit:'',fee:0.05},records:[],sims:[]};
+const S={settings:{start:null,tpLo:0.5,tpHi:0.7,theme:null},inputs:{side:'long',lev:100,entry:'',exit:'',fee:0.05},records:[],sims:[],archives:[]};
 let stateRef=null,recCol=null,simCol=null,remote=false,filter='all',period='all',flowKind='wd',lastCalc=null,wq=Promise.resolve(),lastWritten='';
 let page='calc',activeSim=null,wantSim=null,perMode='day',cmpSel=new Set(),cmpOpen=false;
 const LS='btc-calc-v1';
@@ -563,19 +582,19 @@ function ladder(r){
   const A=v=>{const p=(v-a)/(b-a);return p<0.2?'transform:translateX(-4px);text-align:left':p>0.8?'transform:translateX(calc(-100% + 4px));text-align:right':''};
   const zl=Math.min(r.lo.p,r.hi.p),zr=Math.max(r.lo.p,r.hi.p),red='var(--r)';
   let h=`<div class="track"></div><div class="zone" style="left:${P(zl)};width:calc(${P(zr)} - ${P(zl)})"></div>`;
-  h+=`<div class="mk" style="left:${P(r.liq)};background:${red}"></div><div class="tag" style="left:${P(r.liq)};top:0;color:${red};${A(r.liq)}">청산 ${f2(r.liq)}</div>`;
-  h+=`<div class="tag" style="left:${P((zl+zr)/2)};top:0;color:var(--gd);${A((zl+zr)/2)}">익절 ${f2(zl)}–${f2(zr)}</div>`;
-  h+=`<div class="mk" style="left:${P(r.e)};background:var(--ink)"></div><div class="tag" style="left:${P(r.e)};top:52px;${A(r.e)}">진입 ${f2(r.e)}</div>`;
+  h+=`<div class="mk" style="left:${P(r.liq)};background:${red}"></div><div class="tag" style="left:${P(r.liq)};top:0;color:${red};${A(r.liq)}">청산 ${f4(r.liq)}</div>`;
+  h+=`<div class="tag" style="left:${P((zl+zr)/2)};top:0;color:var(--gd);${A((zl+zr)/2)}">익절 ${f4(zl)}–${f4(zr)}</div>`;
+  h+=`<div class="mk" style="left:${P(r.e)};background:var(--ink)"></div><div class="tag" style="left:${P(r.e)};top:52px;${A(r.e)}">진입 ${f4(r.e)}</div>`;
   if(r.hasX){const c=r.liqd||r.net<=0?red:'var(--g)';h+=`<div class="dotx" style="left:${P(r.x)};background:${c}"></div>`;
-    if(Math.abs((r.x-r.e)/(b-a))>0.4)h+=`<div class="tag" style="left:${P(r.x)};top:52px;color:${c};${A(r.x)}">매도 ${f2(r.x)}</div>`}
+    if(Math.abs((r.x-r.e)/(b-a))>0.4)h+=`<div class="tag" style="left:${P(r.x)};top:52px;color:${c};${A(r.x)}">매도 ${f4(r.x)}</div>`}
   el.innerHTML=h;
 }
 
 /* ================= GUIDE / WARN ================= */
 function equityDD(){let eq=Number(S.settings.start)||0,peak=eq;for(const t of trades()){eq+=t.net;if(eq>peak)peak=eq}return peak>0?(peak-eq)/peak:0}
 function warnOf(r){
-  if(r.ok&&r.hasX&&r.liqd)return`매도 시세가 예상 청산가(${f2(r.liq)})를 넘어 청산돼요. 손실은 진입금 전액 + 수수료로 계산했어요.`;
-  if(r.ok&&r.hasX){const fr=r.d>0?(r.x-r.liq)/(r.e-r.liq):(r.liq-r.x)/(r.liq-r.e);if(fr<=0.2)return`청산 임박: 매도 시세가 청산가(${f2(r.liq)})까지 남은 거리의 ${Math.max(0,fr*100).toFixed(0)}%예요.`}
+  if(r.ok&&r.hasX&&r.liqd)return`매도 시세가 예상 청산가(${f4(r.liq)})를 넘어 청산돼요. 손실은 진입금 전액 + 수수료로 계산했어요.`;
+  if(r.ok&&r.hasX){const fr=r.d>0?(r.x-r.liq)/(r.e-r.liq):(r.liq-r.x)/(r.liq-r.e);if(fr<=0.2)return`청산 임박: 매도 시세가 청산가(${f4(r.liq)})까지 남은 거리의 ${Math.max(0,fr*100).toFixed(0)}%예요.`}
   const T=trades();if(T.length>=2&&T[T.length-1].zone==='liq'&&T[T.length-2].zone==='liq')return'최근 거래에서 청산이 2번 연속이에요. 배율을 낮춰 보세요.';
   const dd=equityDD();if(dd>=0.1)return`거래 손익 기준으로 고점 대비 투자금이 ${(dd*100).toFixed(1)}% 줄었어요.`;
   return null;
@@ -589,7 +608,7 @@ function guideOf(r){
     const wins=T.filter(t=>t.net>0),w=wins.length/T.length,kr=wins.length?wins.reduce((a,t)=>a+tradeK(t),0)/wins.length:k,er=econ(L,f,Math.max(0.01,kr)),p=er.p;
     out.push(['기록',`승률 ${(w*100).toFixed(0)}% · 본전 승률 ${(p*100).toFixed(0)}% → ${w>=p?'이익 구간이에요':(((p-w)*100).toFixed(0)+'%p 부족해요')}`]);
   }
-  if(r.ok)out.push(['목표',`익절 ${f2(Math.min(r.lo.p,r.hi.p))} ~ ${f2(Math.max(r.lo.p,r.hi.p))} · 청산 ${f2(r.liq)}`]);
+  if(r.ok)out.push(['목표',`익절 ${f4(Math.min(r.lo.p,r.hi.p))} ~ ${f4(Math.max(r.lo.p,r.hi.p))} · 청산 ${f4(r.liq)}`]);
   if(L>=20){const L2=Math.max(1,Math.round(L/2)),e2=econ(L2,f,k);if(e.winM>0&&e2.winM>0)out.push(['배율',`${L2}배로 낮추면 본전 승률 ${(e.p*100).toFixed(1)}% → ${(e2.p*100).toFixed(1)}%`])}
   return out.slice(0,3);
 }
@@ -629,16 +648,16 @@ function renderCalc(has){
   const w=warnOf(r);$('#topWarn').hidden=!w;if(w)$('#topWarn').textContent=w;
   $('#kN').textContent=r.ok?f2(r.N):'–';
   $('#kQ').textContent=r.ok?f6(r.q)+' BTC':'–';
-  $('#kBE').textContent=r.ok?f2(r.be):'–';
-  $('#kL').textContent=r.ok?f2(r.liq):'–';
+  $('#kBE').textContent=r.ok?f4(r.be):'–';
+  $('#kL').textContent=r.ok?f4(r.liq):'–';
   $('#kLP').textContent=(100/r.L).toFixed(2)+'%';
-  $('#detSum').textContent=r.ok?`포지션 ${f2(r.N)} · 손익분기 ${f2(r.be)}`:'';
+  $('#detSum').textContent=r.ok?`포지션 ${f2(r.N)} · 손익분기 ${f4(r.be)}`:'';
   const st=S.settings,lp=100/r.L;
   $('#tpTitle').textContent=`익절 구간 · 청산%의 ${st.tpLo}~${st.tpHi}배`;
   for(const [k,o] of [['Lo',r.lo],['Hi',r.hi]]){
     if(!o){for(const s of['L','P','N'])$('#tp'+k+s).textContent='–';$('#tp'+k+'B').disabled=true;continue}
     $('#tp'+k+'L').textContent=`${st['tp'+k]}배 지점 (${(lp*st['tp'+k]).toFixed(2)}% 이동)`;
-    $('#tp'+k+'P').textContent=f2(o.p);
+    $('#tp'+k+'P').textContent=f4(o.p);
     $('#tp'+k+'N').textContent=`순수익 ${sg(o.net)} USDT (수수료 ${f2(r.N*r.f+r.q*o.p*r.f)})`;
     $('#tp'+k+'B').disabled=false;
   }
@@ -658,7 +677,7 @@ function renderRec(){
   $('#rE').textContent=T.length?sg(pnl/T.length):'–';$('#rE').className=T.length?(pnl>0?'pos':pnl<0?'neg':''):'';
   $('#rL').textContent=T.length?ms+'회':'–';$('#rK').textContent=kw==null?'–':kw.toFixed(2)+'배';
   $('#rFlow').textContent=`총 입금 ${f2(sum('dep'))} USDT · 총 출금 ${f2(sum('wd'))} USDT (승률·손익은 거래만 계산해요)`;
-  renderPer(T);renderList();mainChart();
+  renderPer(T);renderList();mainChart();renderArc();
 }
 function renderPer(T){
   const m=new Map();
@@ -677,7 +696,7 @@ function renderList(){
     const dt=new Date(x.ts).toLocaleString('ko-KR',{year:'2-digit',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
     if(x.kind==='trade'){
       return `<div class="it"><span class="lead"><span class="badge b-${x.side==='short'?'short':'long'}">${x.side==='short'?'숏':'롱'} ${esc(x.lev)}×</span>${coinIcon(x.coin)}</span>
-      <div><div class="d num">${f2(x.entry)} → ${f2(x.exit)}</div><div class="t">${esc(dt)} · 진입금 ${f2(x.margin)} · 수수료 ${f2(x.fee)} · ${esc(ZT[x.zone]||'')}</div></div>
+      <div><div class="d num">${f4(x.entry)} → ${f4(x.exit)}</div><div class="t">${esc(dt)} · 진입금 ${f2(x.margin)} · 수수료 ${f2(x.fee)} · ${esc(ZT[x.zone]||'')}</div></div>
       <div class="v ${x.net>0?'pos':x.net<0?'neg':''}">${sg(x.net)}<div class="t">${pc(x.roe)}</div></div>
       <button class="del" data-id="${esc(x.id)}">삭제</button>${x.memo?`<div class="m">${esc(x.memo)}</div>`:''}</div>`;
     }
@@ -1015,7 +1034,7 @@ function coinIcon(raw){
 
 /* ================= STORAGE ================= */
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
-function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v){Object.assign(S.settings,v.settings);Object.assign(S.inputs,v.inputs);S.records=v.records||[];S.sims=v.sims||[]}}catch(e){}}
+function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LS)||'null');if(v){Object.assign(S.settings,v.settings);Object.assign(S.inputs,v.inputs);S.records=v.records||[];S.sims=v.sims||[];S.archives=v.archives||[]}}catch(e){}}
 function writeState(){
   if(!remote){saveLocal();return}
   const body={settings:S.settings,inputs:S.inputs};const js=JSON.stringify(body);
@@ -1076,8 +1095,8 @@ for(const id of ['levR','levN','entry','exit','fee'])$('#'+id).addEventListener(
 $('#coin').addEventListener('input',()=>{S.inputs.coin=$('#coin').value;writeSoon()});
 $('#levN').addEventListener('change',()=>{$('#levN').value=S.inputs.lev});
 $('#side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.inputs.side=b.dataset.v;fill();render();writeSoon()});
-$('#tpLoB').onclick=()=>{if(lastCalc?.ok){S.inputs.exit=+lastCalc.lo.p.toFixed(2);fill();render();writeSoon()}};
-$('#tpHiB').onclick=()=>{if(lastCalc?.ok){S.inputs.exit=+lastCalc.hi.p.toFixed(2);fill();render();writeSoon()}};
+$('#tpLoB').onclick=()=>{if(lastCalc?.ok){S.inputs.exit=+lastCalc.lo.p.toFixed(4);fill();render();writeSoon()}};
+$('#tpHiB').onclick=()=>{if(lastCalc?.ok){S.inputs.exit=+lastCalc.hi.p.toFixed(4);fill();render();writeSoon()}};
 $('#period').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;period=b.dataset.p;for(const x of document.querySelectorAll('#period button'))x.classList.toggle('on',x===b);mainChart()});
 
 let toastTimer,undoFn=null;
@@ -1179,6 +1198,55 @@ $('#vtDel').onclick=()=>{const b=$('#vtDel');
   b.classList.remove('arm');b.textContent='삭제';S.settings.vault=null;$('#vtErr').textContent='';writeState();vtHide();toast('잠긴 금액을 삭제했어요.');
 };
 
+/* ================= 기록 묶음 보관 · 전체 삭제 ================= */
+let arcCol=null;const arcOpen=new Set();
+async function addArc(a){const {id,...body}=a;if(remote)await arcCol.doc(id).set(JSON.parse(JSON.stringify(body)));else{S.archives=S.archives.filter(x=>x.id!==id).concat(a);saveLocal();render()}}
+async function delArc(id){if(remote)await arcCol.doc(id).delete();else{S.archives=S.archives.filter(x=>x.id!==id);saveLocal();render()}}
+const arcDay=t=>new Date(t).toLocaleDateString('ko-KR',{year:'2-digit',month:'2-digit',day:'2-digit'});
+function renderArc(){
+  const A=S.archives.slice().sort((a,b)=>b.created-a.created);
+  $('#arcSum').textContent=`보관한 묶음 (${A.length})`;
+  $('#arcB').disabled=$('#clrB').disabled=!S.records.length;
+  $('#arcList').innerHTML=A.length?A.map(a=>{
+    const R=a.records.slice().sort((p,q)=>q.ts-p.ts),T=R.filter(r=>r.kind==='trade'),pnl=T.reduce((s,r)=>s+r.net,0),win=T.filter(r=>r.net>0).length;
+    return `<details class="dt arc" data-id="${esc(a.id)}"${arcOpen.has(a.id)?' open':''} style="margin-bottom:8px"><summary>${esc(a.name)} <span class="s">· ${R.length}건 ·</span> <b class="num ${pnl>0?'pos':pnl<0?'neg':''}">${sg(pnl)}</b></summary><div class="in">
+      <div class="hint" style="margin-top:0">${R.length?`${arcDay(R[R.length-1].ts)} ~ ${arcDay(R[0].ts)} · `:''}거래 ${T.length}건${T.length?` · 승률 ${(win/T.length*100).toFixed(1)}%`:''} · 보관 때 투자금 ${f2(a.capital)} USDT</div>
+      ${R.map(r=>r.kind==='trade'
+        ?`<div class="arow"><span class="s num">${arcDay(r.ts)}</span><span>${r.side==='short'?'숏':'롱'} ${esc(r.lev)}× ${esc(r.coin||'')}<br><span class="num s">${f4(r.entry)} → ${f4(r.exit)}</span>${r.memo?`<br><span class="s">${esc(r.memo)}</span>`:''}</span><b class="num ${r.net>0?'pos':r.net<0?'neg':''}">${sg(r.net)}</b></div>`
+        :`<div class="arow"><span class="s num">${arcDay(r.ts)}</span><span>${r.kind==='dep'?'입금':'출금'}${r.memo?`<br><span class="s">${esc(r.memo)}</span>`:''}</span><b class="num">${r.kind==='dep'?'+':'−'}${f2(r.amount)}</b></div>`).join('')}
+      <button class="btn red arcDel" data-id="${esc(a.id)}" style="margin-top:10px">이 묶음 삭제</button></div></details>`}).join(''):'<div class="hint">보관한 묶음이 없어요. “묶어서 보관”을 누르면 지금 기록을 그대로 복사해 둬요.</div>';
+}
+$('#arcList').addEventListener('toggle',e=>{const d=e.target;if(d.classList?.contains('arc')){if(d.open)arcOpen.add(d.dataset.id);else arcOpen.delete(d.dataset.id)}},true);
+$('#arcList').addEventListener('click',async e=>{
+  const b=e.target.closest('.arcDel');if(!b)return;
+  if(!b.classList.contains('arm')){b.classList.add('arm');b.textContent='정말 삭제?';setTimeout(()=>{if(b.isConnected){b.classList.remove('arm');b.textContent='이 묶음 삭제'}},3000);return}
+  const a=S.archives.find(x=>x.id===b.dataset.id);if(!a)return;const copy=JSON.parse(JSON.stringify(a));
+  try{await delArc(a.id);toast('묶음을 삭제했어요.',()=>addArc(copy))}catch(err){toast('삭제하지 못했어요.')}
+});
+$('#arcB').onclick=()=>{if(!S.records.length)return;$('#arcName').value=`${arcDay(Date.now()).replace(/\.$/,'')} 묶음`;$('#arcN').textContent=`지금 기록 ${S.records.length}건을 복사해 보관해요. 기록탭의 기록은 그대로 남아요.`;$('#arcDlg').showModal()};
+$('#arcCancel').onclick=()=>$('#arcDlg').close();
+$('#arcForm').addEventListener('submit',async e=>{e.preventDefault();
+  const a={id:uid36(),name:$('#arcName').value.trim()||'이름 없는 묶음',created:Date.now(),capital:Math.round(capital()*100)/100,records:JSON.parse(JSON.stringify(S.records))};
+  $('#arcDlg').close();try{await addArc(a);toast('묶음으로 보관했어요.')}catch(err){toast('보관하지 못했어요. 기록이 너무 많으면 실패할 수 있어요.')}});
+$('#clrB').onclick=()=>{if(!S.records.length)return;
+  $('#clrT').textContent=`기록 ${S.records.length}건을 모두 삭제할까요?`;
+  $('#clrH').textContent='거래와 입출금 기록이 지워져요. 보관한 묶음은 남아요. 남기고 싶으면 먼저 “묶어서 보관”을 하세요. 삭제 후 투자금을 어떻게 할지 골라 주세요.';
+  $('#clrKeep').textContent=`삭제 · 지금 투자금 ${f2(capital())} 유지`;
+  $('#clrReset').textContent=`삭제 · 시작 자본 ${f2(Number(S.settings.start)||0)}으로 되돌리기`;
+  $('#clrDlg').showModal()};
+$('#clrCancel').onclick=()=>$('#clrDlg').close();
+async function clearAll(keep){
+  $('#clrDlg').close();
+  const copy=JSON.parse(JSON.stringify(S.records)),oldStart=S.settings.start,C=capital();
+  try{
+    if(remote)for(const r of copy)await recCol.doc(r.id).delete();else{S.records=[];saveLocal()}
+    if(keep){S.settings.start=Math.max(0,Math.round(C*100)/100);writeState()}
+    fill();render();
+    toast(`기록 ${copy.length}건을 삭제했어요.`,async()=>{S.settings.start=oldStart;writeState();for(const r of copy)await addRec(r);fill();render()});
+  }catch(err){toast('삭제하지 못했어요. 다시 시도해 주세요.')}
+}
+$('#clrKeep').onclick=()=>clearAll(true);$('#clrReset').onclick=()=>clearAll(false);
+
 /* ================= SIM EVENTS ================= */
 const simEdit=fn=>{const s=curSim();if(!s)return;fn(s);simSoon(s);render()};
 $('#sName').addEventListener('input',e=>simEdit(s=>{s.name=e.target.value.trim()}));
@@ -1242,7 +1310,7 @@ $('#sDel').onclick=async()=>{
       if(!v||!Array.isArray(v.records)||!v.settings)throw 0;
       if(!confirm(`백업을 불러오면 이 기기의 현재 데이터가 바뀌어요.
 기록 ${v.records.length}건, 시뮬레이션 ${(v.sims||[]).length}개를 불러올까요?`))return;
-      localStorage.setItem(LS,JSON.stringify({settings:v.settings,inputs:v.inputs||{},records:v.records,sims:v.sims||[]}));
+      localStorage.setItem(LS,JSON.stringify({settings:v.settings,inputs:v.inputs||{},records:v.records,sims:v.sims||[],archives:v.archives||[]}));
       location.reload();
     }catch(err){msg('이 파일은 세시봉 백업 파일이 아니에요.')}
   };
@@ -1801,7 +1869,7 @@ $('#btCsv').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
   $('#btErr').textContent='';btInd(a);btUse({all:a,off:0,m5:null},'CSV',f.name)};
 
 /* ================= BOOT ================= */
-loadLocal();const localRecs=S.records.slice(),localSims=S.sims.slice();fill();applyTheme();fromHash();
+loadLocal();const localRecs=S.records.slice(),localSims=S.sims.slice(),localArcs=S.archives.slice();fill();applyTheme();fromHash();
 $('#syncT').textContent='이 기기에만 저장 중';
 (async()=>{
   if(!window.claude?.use){$('#syncT').textContent='이 폰에 저장 중 · 설정에서 백업 가능';return}
@@ -1810,7 +1878,9 @@ $('#syncT').textContent='이 기기에만 저장 중';
   const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
   const uid=user?await user.id():null;
   if(!db||!uid){clearTimeout(slow);$('#syncT').textContent='이 기기에만 저장 중 (로그인하면 동기화돼요)';return}
-  stateRef=db.doc('data/users/'+uid+'/state');recCol=stateRef.collection('records');simCol=stateRef.collection('sims');remote=true;
+  stateRef=db.doc('data/users/'+uid+'/state');recCol=stateRef.collection('records');simCol=stateRef.collection('sims');arcCol=stateRef.collection('archives');remote=true;
+  let arcFirst=true;
+  arcCol.onSnapshot(q=>{if(arcFirst&&!q.metadata.fromCache){arcFirst=false;if(q.empty&&localArcs.length){for(const a of localArcs)addArc(a).catch(()=>{});return}}S.archives=q.docs.map(d=>({id:d.id,...JSON.parse(JSON.stringify(d.data()))}));if(page==='rec')renderArc()},()=>{});
   let first=true,simFirst=true;
   const fail=()=>{clearTimeout(slow);$('#syncT').textContent='동기화가 끊겼어요. 페이지를 다시 열어주세요.'};
   stateRef.onSnapshot(s=>{
