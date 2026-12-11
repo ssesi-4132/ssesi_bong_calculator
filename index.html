@@ -93,7 +93,9 @@ input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--g)}
 .guide{border-left:3px solid var(--g);padding:10px 14px}
 .guide h3{margin:0 0 2px;font-size:12px;color:var(--gd)}
 .gl{display:flex;gap:8px;align-items:baseline;font-size:14px;line-height:1.5;padding:2px 0}
-.gl b{font-size:11px;padding:1px 7px;border-radius:6px;background:var(--mist);color:var(--gd);flex:none}
+.gn{font-size:15px}.gn b{font:700 16px "Space Grotesk",Pretendard,sans-serif;color:var(--ink)}
+.lev.locked input{opacity:.55}.lev{grid-template-columns:1fr 84px auto!important}
+.gl:not(.gn) b{font-size:11px;padding:1px 7px;border-radius:6px;background:var(--mist);color:var(--gd);flex:none}
 details.dt{border:1px solid var(--line);border-radius:14px;background:var(--card)}
 details.dt>summary{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:48px;padding:0 16px;cursor:pointer;font-size:14px;font-weight:600;list-style:none}
 details.dt>summary::-webkit-details-marker{display:none}
@@ -231,7 +233,7 @@ td{font-family:"Space Grotesk",sans-serif}
       <label>포지션</label>
       <div class="seg" id="side"><button data-v="long">롱 (상승)</button><button data-v="short">숏 (하락)</button></div>
       <label for="levN">배율</label>
-      <div class="lev"><input type="range" id="levR" min="1" max="100" step="1" aria-label="배율 슬라이더"><input type="number" id="levN" min="1" max="100" step="1" inputmode="numeric"></div>
+      <div class="lev" id="levW"><input type="range" id="levR" min="1" max="100" step="1" aria-label="배율 슬라이더"><input type="number" id="levN" min="1" max="100" step="1" inputmode="numeric"><button type="button" class="btn" id="levB">변경하기</button></div>
       <div class="in3" style="margin-top:12px">
         <div><label for="entry" style="margin-top:0">진입 시세</label><input id="entry" type="number" inputmode="decimal" min="0" step="any" placeholder="97000"></div>
         <div><label for="exit" style="margin-top:0">매도 시세</label><input id="exit" type="number" inputmode="decimal" min="0" step="any" placeholder="97500"></div>
@@ -600,17 +602,8 @@ function warnOf(r){
   return null;
 }
 function guideOf(r){
-  const st=S.settings,L=r.L,f=r.f??((+S.inputs.fee||0)/100),k=(st.tpLo+st.tpHi)/2,e=econ(L,f,k),kt=+k.toFixed(2),out=[];
-  out.push(['본전',e.winM<=0?`${L}배·수수료 ${(f*100).toFixed(2)}%에서는 ${kt}배 익절해도 수수료 때문에 손해예요`:`청산 1번 = ${kt}배 익절 ${e.need.toFixed(1)}번 필요`]);
-  const T=trades();
-  if(T.length<10)out.push(['기록',`10건부터 진단해요 (현재 ${T.length}건)`]);
-  else{
-    const wins=T.filter(t=>t.net>0),w=wins.length/T.length,kr=wins.length?wins.reduce((a,t)=>a+tradeK(t),0)/wins.length:k,er=econ(L,f,Math.max(0.01,kr)),p=er.p;
-    out.push(['기록',`승률 ${(w*100).toFixed(0)}% · 본전 승률 ${(p*100).toFixed(0)}% → ${w>=p?'이익 구간이에요':(((p-w)*100).toFixed(0)+'%p 부족해요')}`]);
-  }
-  if(r.ok)out.push(['목표',`익절 ${f4(Math.min(r.lo.p,r.hi.p))} ~ ${f4(Math.max(r.lo.p,r.hi.p))} · 청산 ${f4(r.liq)}`]);
-  if(L>=20){const L2=Math.max(1,Math.round(L/2)),e2=econ(L2,f,k);if(e.winM>0&&e2.winM>0)out.push(['배율',`${L2}배로 낮추면 본전 승률 ${(e.p*100).toFixed(1)}% → ${(e2.p*100).toFixed(1)}%`])}
-  return out.slice(0,3);
+  const L=r.L,f=r.f??((+S.inputs.fee||0)/100),lossM=1+L*f;
+  return [2,3].map(n=>{const k=(lossM/n+2*L*f)/(1-f);return `청산 1번이면 <b>${k.toFixed(2)}배</b> 익절 <b>${n}번</b> 필요`});
 }
 
 /* ================= RENDER: CALC ================= */
@@ -662,7 +655,7 @@ function renderCalc(has){
     $('#tp'+k+'B').disabled=false;
   }
   $('#saveT').disabled=!(r.ok&&r.hasX);
-  $('#guide').innerHTML=guideOf(r).map(([t,x])=>`<div class="gl"><b>${esc(t)}</b><span>${esc(x)}</span></div>`).join('');
+  $('#guide').innerHTML=guideOf(r).map(x=>`<div class="gl gn">${x}</div>`).join('');
   ladder(r);
 }
 
@@ -1060,7 +1053,7 @@ function simSoon(s){dirty.add(s.id);clearTimeout(simDeb[s.id]);simDeb[s.id]=setT
 async function delSim(id){clearTimeout(simDeb[id]);dirty.delete(id);if(remote)await simCol.doc(id).delete();S.sims=S.sims.filter(s=>s.id!==id);if(!remote)saveLocal()}
 
 /* ================= NAV ================= */
-function go(t){
+function go(t){if($('#levB'))levLock(true);
   if(t==='sim'){t=S.sims.some(s=>s.id===activeSim)?activeSim:(S.sims[0]?.id||'sim')}
   if(t==='calc'||t==='rec'||t==='set'||t==='bt'){page=t}
   else if(t==='sim'){page='sim';activeSim=null}
@@ -1094,6 +1087,13 @@ function onIn(){
 for(const id of ['levR','levN','entry','exit','fee'])$('#'+id).addEventListener('input',onIn);
 $('#coin').addEventListener('input',()=>{S.inputs.coin=$('#coin').value;writeSoon()});
 $('#levN').addEventListener('change',()=>{$('#levN').value=S.inputs.lev});
+/* 배율 잠금: [변경하기]를 눌러야 움직여요 */
+let levT=null;
+function levLock(on){for(const id of ['levR','levN'])$('#'+id).disabled=on;$('#levW').classList.toggle('locked',on);$('#levB').textContent=on?'변경하기':'완료';$('#levB').classList.toggle('pri',!on);clearTimeout(levT);if(!on)levT=setTimeout(()=>levLock(true),15000)}
+$('#levB').onclick=()=>levLock(!$('#levR').disabled);
+for(const id of ['levR','levN'])$('#'+id).addEventListener('input',()=>{if(!$('#levR').disabled){clearTimeout(levT);levT=setTimeout(()=>levLock(true),15000)}});
+levLock(true);
+
 $('#side').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.inputs.side=b.dataset.v;fill();render();writeSoon()});
 $('#tpLoB').onclick=()=>{if(lastCalc?.ok){S.inputs.exit=+lastCalc.lo.p.toFixed(4);fill();render();writeSoon()}};
 $('#tpHiB').onclick=()=>{if(lastCalc?.ok){S.inputs.exit=+lastCalc.hi.p.toFixed(4);fill();render();writeSoon()}};
