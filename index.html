@@ -205,6 +205,17 @@ td{font-family:"Space Grotesk",sans-serif}
  .setg{grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:no-preference){.dotx{transition:left .25s}}
+/* 거래량 신호등 */
+.sigh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.sigh h2{margin:0;font-size:16px}
+.sigh .btn{min-height:44px;padding:0 12px;font-size:13px}
+.sigbox{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:#16211b;border:1px solid #2b3d33;border-radius:22px;padding:12px 8px}
+.sigc{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;color:#b9cbc0;font-size:12px;line-height:1.35}
+.sigc .tf{font-weight:600;font-size:13px;color:#e9f5ee}
+.lamp{width:min(64px,100%);aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #4a5f53;color:#b9cbc0;font:600 16px "Space Grotesk",Pretendard,sans-serif;font-variant-numeric:tabular-nums}
+.sigc.on .lamp{background:#19f58a;border-color:#19f58a;color:#04140b;font-weight:700;box-shadow:0 0 18px rgba(25,245,138,.55)}
+.sigc .st{min-height:2.7em}
+.sigc.on .st{color:#e9f5ee}
 </style>
 </head>
 <body>
@@ -223,6 +234,11 @@ td{font-family:"Space Grotesk",sans-serif}
     <h2>시작 자본을 먼저 입력하세요</h2>
     <p class="hint" style="margin-top:0">거래소 계정에 있는 전체 투자금(USDT)이에요. 진입금은 이 금액의 1%로 자동 계산돼요. 나중에 [설정]에서 바꿀 수 있어요.</p>
     <div class="save"><input id="frStart" type="number" inputmode="decimal" min="0" placeholder="예: 10000"><button class="btn pri" id="frSave">시작</button></div>
+  </section>
+  <section class="card" id="sigCard" aria-labelledby="sigT">
+    <div class="sigh"><h2 id="sigT">거래량 신호</h2><button type="button" class="btn" id="sigSnd" aria-pressed="true">알림 켜짐</button></div>
+    <div class="sigbox" id="sigBox"></div>
+    <div class="hint" id="sigMsg" role="status"></div>
   </section>
   <div class="cg">
     <div class="a-top">
@@ -1889,8 +1905,84 @@ $('#btCsv').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f
   const a=btParseCsv(await f.text());if(a.length<100){$('#btErr').textContent='CSV에서 시세를 읽지 못했어요. time, open, high, low, close(, volume) 열이 있는 15분봉 파일인지 확인하세요.';return}
   $('#btErr').textContent='';btInd(a);btUse({all:a,off:0,m5:null},'CSV',f.name)};
 
+/* ================= 거래량 신호등 =================
+   봉 거래량이 바로 앞 70개 봉 평균의 3배 이상이면 켜져요 (바이낸스 현물).
+   진행 중인 봉이 넘는 순간 켜지고, 그 봉이 끝난 뒤에도 다음 봉이 끝날 때까지 유지돼요. */
+const SIG={N:70,X:3,TF:[['5m','5분'],['15m','15분'],['1h','1시간'],['4h','4시간']],EVERY:5000,STALE:20000,
+  sym:null,want:null,data:{},ok:0,err:'',busy:0,next:0,seen:null,mute:false,ac:null};
+try{SIG.mute=localStorage.getItem('sesi-sig-mute')==='1'}catch(e){}
+const sigCoin=()=>coinKey(S.inputs.coin)||'XRP';
+const sigSym=()=>{const k=sigCoin();return(COINS[k]?k:k.replace(/[^A-Z0-9]/g,''))+'USDT'};
+function sigCalc(a){ // a: [{t,o,c,v}] 시간순, 마지막이 진행 중인 봉
+  const at=i=>{if(i<SIG.N)return null;let s=0;for(let j=i-SIG.N;j<i;j++)s+=a[j].v;return s>0?{t:a[i].t,x:a[i].v*SIG.N/s,d:Math.sign(a[i].c-a[i].o)}:null};
+  const cur=at(a.length-1),prev=at(a.length-2);
+  if(!cur)return null;
+  if(cur.x>=SIG.X)return{...cur,on:true,live:true};
+  if(prev&&prev.x>=SIG.X)return{...prev,on:true,live:false};
+  return{...cur,on:false,live:true};
+}
+async function sigGet(sym,tf){
+  let last;
+  for(const h of ['https://api.binance.com','https://data-api.binance.vision']){
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),6000);
+    try{
+      const r=await fetch(`${h}/api/v3/klines?symbol=${sym}&interval=${tf}&limit=${SIG.N+2}`,{cache:'no-store',signal:ac.signal});
+      if(r.status===400)throw Object.assign(new Error('symbol'),{bad:true});
+      if(!r.ok)throw new Error(r.status);
+      return (await r.json()).map(k=>({t:+k[0],o:+k[1],c:+k[4],v:+k[5]}));
+    }catch(e){if(e.bad)throw e;last=e}finally{clearTimeout(tm)}
+  }
+  throw last;
+}
+async function sigPoll(){
+  const sym=SIG.sym,id=++SIG.busy;SIG.next=Infinity;
+  try{
+    const rs=await Promise.all(SIG.TF.map(([tf])=>sigGet(sym,tf)));
+    if(id!==SIG.busy)return;
+    SIG.TF.forEach(([tf],i)=>SIG.data[tf]=sigCalc(rs[i]));SIG.ok=Date.now();SIG.err='';sigAlert();
+  }catch(e){if(id!==SIG.busy)return;SIG.err=e.bad?'bad':'net'}
+  SIG.next=Date.now()+(SIG.err?15000:SIG.EVERY);sigRender();
+}
+function sigAlert(){
+  const first=!SIG.seen,hit=[];if(first)SIG.seen={};
+  for(const [tf,n] of SIG.TF){const d=SIG.data[tf];if(d?.on&&!(SIG.seen[tf]>=d.t)){SIG.seen[tf]=d.t;hit.push(`${n} x${sigX(d.x)}`)}}
+  if(first||!hit.length||SIG.mute)return; // 앱을 열거나 종목을 바꿀 때 이미 켜져 있던 불은 울리지 않아요
+  sigBeep();try{navigator.vibrate?.([180,90,180])}catch(e){}
+  if(page!=='calc'&&!undoFn)toast(`${sigCoin()} 거래량 신호 · ${hit.join(', ')}`);
+}
+function sigAudio(){try{SIG.ac=SIG.ac||new (window.AudioContext||window.webkitAudioContext)();if(SIG.ac.state==='suspended')SIG.ac.resume().catch(()=>{})}catch(e){}}
+function sigBeep(){
+  const a=SIG.ac;if(!a||a.state!=='running')return;
+  [880,1175].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+i*0.18;o.frequency.value=f;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.25,t+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+0.17);o.connect(g).connect(a.destination);o.start(t);o.stop(t+0.18)});
+}
+const sigX=x=>x>=100?String(Math.floor(x)):(Math.floor(x*10+1e-9)/10).toFixed(1); // 2.96이 x3.0으로 보이지 않게 내림
+function sigRender(){
+  const stale=SIG.err==='bad'||(SIG.err&&Date.now()-SIG.ok>SIG.STALE);
+  $('#sigT').textContent=`거래량 신호 · ${sigCoin()}`;
+  $('#sigBox').innerHTML=SIG.TF.map(([tf,n])=>{
+    const d=stale?null:SIG.data[tf];let x='–',st=stale?(SIG.err==='bad'?'종목 없음':'연결 안 됨'):d===null?'봉 부족':'확인 중';
+    if(d){x='x'+sigX(d.x);st=(d.d<0?'▼ 하락':d.d>0?'▲ 상승':'보합')+'<br>'+(d.live?'진행 중':'직전 봉')}
+    return `<div class="sigc${d?.on?' on':''}"><span class="tf">${n}</span><span class="lamp">${x}</span><span class="st">${st}</span></div>`}).join('');
+  const m=SIG.err==='bad'?'바이낸스 현물에 없는 종목이에요. 아래 종목 칸을 확인하세요.':stale?'바이낸스 시세에 연결하지 못했어요. 자동으로 다시 시도해요.':`최근 ${SIG.N}개 봉 평균의 ${SIG.X}배 이상이면 켜져요 · 바이낸스 현물`;
+  if($('#sigMsg').textContent!==m)$('#sigMsg').textContent=m;
+  $('#sigSnd').textContent=SIG.mute?'알림 꺼짐':'알림 켜짐';$('#sigSnd').setAttribute('aria-pressed',String(!SIG.mute));
+}
+function sigTick(){
+  const s=sigSym();
+  if(s!==SIG.sym){ // 입력 중에 바뀌는 글자마다 조회하지 않도록 1초 동안 그대로일 때만 바꿔요
+    if(SIG.sym&&SIG.want!==s){SIG.want=s;return}
+    SIG.busy++;SIG.sym=s;SIG.data={};SIG.ok=0;SIG.err='';SIG.seen=null;SIG.next=0;sigRender();
+    if(s==='USDT'){SIG.err='bad';SIG.next=Infinity;sigRender();return}
+  }
+  if(Date.now()>=SIG.next)sigPoll();
+}
+$('#sigSnd').onclick=()=>{SIG.mute=!SIG.mute;try{localStorage.setItem('sesi-sig-mute',SIG.mute?'1':'0')}catch(e){}sigAudio();if(!SIG.mute)setTimeout(sigBeep,60);sigRender()};
+document.addEventListener('pointerdown',sigAudio);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SIG.next!==Infinity){SIG.next=0;sigTick()}});
+
 /* ================= BOOT ================= */
 loadLocal();const localRecs=S.records.slice(),localSims=S.sims.slice(),localArcs=S.archives.slice();fill();applyTheme();fromHash();
+sigTick();setInterval(sigTick,1000);
 $('#syncT').textContent='이 기기에만 저장 중';
 (async()=>{
   if(!window.claude?.use){$('#syncT').textContent='이 폰에 저장 중 · 설정에서 백업 가능';return}
