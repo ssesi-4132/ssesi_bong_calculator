@@ -2145,7 +2145,7 @@ function posRender(){
       <div class="ladder" data-k="lad" aria-hidden="true"></div>
       <div class="kv"><div><small>평균가</small><b data-k="avg"></b></div><div><small>청산가 (대략)</small><b data-k="liq"></b></div><div><small>청산까지</small><b data-k="ld"></b></div>
         <div><small>진입금 합계</small><b data-k="m"></b></div><div><small>투자금 대비</small><b data-k="use"></b></div><div><small>남은 차수</small><b>${p.fills.length}개</b></div></div>
-      <details class="dt" data-k="fl" style="margin-top:10px"${posOpen.has(p.id)?' open':''}><summary>진입 내역 · 익절가<span>${p.fills.filter(e=>e.tp>0).length}/${p.fills.length}개 설정</span></summary><div class="in fl">${p.fills.map(e=>`<div><span><b>${e.n}차</b> · ${esc(new Date(e.ts).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}))}</span><span class="num">${f4(e.p)} · ${f2(e.m)} USDT</span><span class="s" style="flex-basis:100%">${esc(snapT(e.sig))}</span><label class="tpl">익절가<input type="number" inputmode="decimal" min="0" step="any" data-tp="${e.ts}" value="${e.tp>0?e.tp:''}" placeholder="비우면 자동 익절 안 해요" aria-label="${e.n}차 익절가"><small>${e.tp>0?esc(tpHint(p,e)):''}</small></label></div>`).join('')}<div class="hint">가격(바이낸스 선물 체결가)이 익절가에 닿으면 그 차수만 익절로 기록돼요. 앱은 주문을 넣지 못하니, 실제 매도는 거래소에 같은 가격으로 걸어두세요.</div></div></details>
+      <details class="dt" data-k="fl" style="margin-top:10px"${posOpen.has(p.id)?' open':''}><summary>진입 내역 · 익절가<span>${p.fills.filter(e=>e.tp>0).length}/${p.fills.length}개 설정</span></summary><div class="in fl"><div class="levr"><label class="tpl">배율<input type="number" inputmode="numeric" min="1" max="100" step="1" data-lev="1" value="${p.lev}" aria-label="배율 변경"><small>바꾸면 모든 차수의 평균가·청산가가 다시 계산돼요.</small></label></div>${p.fills.map(e=>`<div><span><b>${e.n}차</b> · ${esc(new Date(e.ts).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}))}</span><span class="num">${f4(e.p)} · ${f2(e.m)} USDT <button type="button" class="btn red" data-fdel="${e.ts}" aria-label="${e.n}차 삭제" style="min-height:32px;padding:0 10px;margin-left:6px;font-size:13px">삭제</button></span><span class="s" style="flex-basis:100%">${esc(snapT(e.sig))}</span><label class="tpl">익절가<input type="number" inputmode="decimal" min="0" step="any" data-tp="${e.ts}" value="${e.tp>0?e.tp:''}" placeholder="비우면 자동 익절 안 해요" aria-label="${e.n}차 익절가"><small>${e.tp>0?esc(tpHint(p,e)):''}</small></label></div>`).join('')}<div class="hint">가격(바이낸스 선물 체결가)이 익절가에 닿으면 그 차수만 익절로 기록돼요. 앱은 주문을 넣지 못하니, 실제 매도는 거래소에 같은 가격으로 걸어두세요.</div></div></details>
       <div class="acts"><button type="button" class="btn" data-a="add">추가 진입 ${PCTS[Math.min(nextN(p)-1,PCTS.length-1)]}%</button><button type="button" class="btn pri" data-a="close">청산</button></div>
     </section>`).join('');
     $('#posNew').textContent=L.length?'+ 다른 종목 진입':'+ 새 진입';
@@ -2215,6 +2215,10 @@ async function tpScan(){ // 앱이 닫혀 있던 동안: 익절가를 넣은 다
     }}}finally{TPS.busy=false}
 }
 $('#posList').addEventListener('change',e=>{
+  const li=e.target.closest('input[data-lev]');
+  if(li){const pid=li.closest('.pc').dataset.id,L=posList(),p=L.find(x=>x.id===pid);if(!p)return;
+    const v=Math.round(+li.value);if(!(v>=1&&v<=100)){li.value=p.lev;toast('배율은 1~100 사이로 넣어주세요.');return}
+    if(v!==p.lev){posSave(L.map(x=>x.id===pid?{...x,lev:v}:x));toast(`${p.coin} 배율을 ${p.lev}×에서 ${v}×로 바꿨어요.`,()=>posSave(posList().map(x=>x.id===pid?{...x,lev:p.lev}:x)))}return}
   const inp=e.target.closest('input[data-tp]');if(!inp)return;
   const pid=inp.closest('.pc').dataset.id,ts=+inp.dataset.tp,L=posList(),p=L.find(x=>x.id===pid),f=p?.fills.find(x=>x.ts===ts);if(!f)return;
   const v=+inp.value,hint=inp.parentElement.querySelector('small'),x=pxOf(p.coin);
@@ -2222,6 +2226,13 @@ $('#posList').addEventListener('change',e=>{
   if(!(v>0)||(x>0&&v<=x)){hint.className='bad';hint.textContent=x>0?`현재가(${f4(x)})보다 높게 넣어주세요.`:'가격을 확인하세요.';inp.value=f.tp??'';return}
   posSave(L.map(q=>q.id!==pid?q:{...q,fills:q.fills.map(z=>z.ts===ts?{...z,tp:v,tpAt:Date.now(),chk:0}:z)}));
   toast(`${p.coin} ${f.n}차 익절가 ${f4(v)}를 저장했어요. 거래소에도 같은 주문을 걸어두세요.`);
+});
+$('#posList').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-fdel]');if(!b)return;
+  const pid=b.closest('.pc').dataset.id,ts=+b.dataset.fdel,L=posList(),p=L.find(x=>x.id===pid),f=p?.fills.find(x=>x.ts===ts);if(!f)return;
+  const rest=p.fills.filter(x=>x.ts!==ts);
+  posSave(rest.length?L.map(x=>x.id===pid?{...x,fills:rest,nMax:Math.max(x.nMax||0,...x.fills.map(z=>z.n||0))}:x):L.filter(x=>x.id!==pid));
+  toast(`${p.coin} ${f.n}차 진입을 삭제했어요.`,()=>posRestore(p,f));
 });
 $('#posList').addEventListener('toggle',e=>{const d=e.target;if(d.dataset?.k==='fl'){const id=d.closest('.pc').dataset.id;if(d.open)posOpen.add(id);else posOpen.delete(id)}},true);
 /* ---- 기록: 청산가 고치기 ---- */
